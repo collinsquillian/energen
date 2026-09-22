@@ -1,0 +1,38 @@
+\section{Results}
+\label{sec:results}
+
+\paragraph{Main comparison.}
+\Cref{tab:main} reports clean / shift / adversarial performance for baseline vs.\
+tweaked EBMs. \todo{write findings once numbers land}.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Clean, shift, and adversarial performance. Higher is better. Numbers are
+  auto-generated into \texttt{results/tables/} by \texttt{scripts/make\_figures.py}.}
+  \label{tab:main}
+  \begin{tabular}{lccc}
+    \toprule
+    Model & Clean & Shift & Adv.\ ($\varepsilon$) \\
+    \midrule
+    EBM (baseline)   & \todo{} & \todo{} & \todo{} \\
+    EBM + tweak      & \todo{} & \todo{} & \todo{} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Ablations.}
+Effect of each architectural lever (\Cref{sec:method}) on perturbation-stability.
+\todo{ablation table/figure}.
+
+% Example figure include (drop a PNG/PDF into figures/).
+% \begin{figure}[t]
+%   \centering
+%   \includegraphics[width=\linewidth]{stability_curve}
+%   \caption{Accuracy vs.\ perturbation budget $\varepsilon$.}
+%   \label{fig:stability}
+% \end{figure}
+
+\paragraph{Analysis.}
+\todo{does adversarial perturbation during training yield concepts that are harder
+to perturb, and does that transfer to covariate shift?}

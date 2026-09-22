@@ -1,0 +1,31 @@
+\section{Introduction}
+\label{sec:intro}
+
+% The gap: humans vs. algorithms.
+Human perception generalizes gracefully: we recognize objects across unseen
+viewpoints, lighting, and clutter, and our judgments rarely flip under the small,
+imperceptible nuisances that reliably fool deep classifiers. Modern networks, by
+contrast, are brittle under distribution shift and adversarial perturbation despite
+strong in-distribution accuracy. This paper studies whether \emph{energy-based
+models} (EBMs) narrow that gap, and whether small architectural choices materially
+change how they generalize.
+
+% The hypothesis, operationalized.
+Our guiding hypothesis is that robust generalization corresponds to learning
+\emph{concepts that are hard to perturb}. We operationalize this: a model
+generalizes well to the extent that its decision-relevant structure is stable under
+(a) covariate shift and (b) bounded adversarial perturbation. Adversarial robustness
+is thus not a side goal but a \emph{probe} of concept quality---echoing the finding
+that adversarially robust features are more perceptually aligned and transferable.
+
+% Contributions.
+\paragraph{Contributions.}
+\begin{itemize}
+  \item We frame generalization as perturbation-stability of learned concepts and
+        build a probe suite spanning clean, shifted, and adversarial evaluation
+        (\Cref{sec:experiments}).
+  \item We propose lightweight architectural tweaks to EBMs targeting smoother,
+        more stable energy landscapes (\Cref{sec:method}).
+  \item We evaluate across datasets and report where the tweaks help, hurt, or are
+        neutral, with matched baselines (\Cref{sec:results}).
+\end{itemize}

@@ -1,0 +1,21 @@
+# experiment outputs and data
+experiments/
+data/
+results/figures/*.pdf
+results/tables/*.tex
+
+# latex build
+paper/build/
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.synctex.gz
+
+# python
+__pycache__/
+*.py[oc]
+
+# macOS
+.DS_Store

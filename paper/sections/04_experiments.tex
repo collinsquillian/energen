@@ -1,0 +1,29 @@
+\section{Experimental Setup}
+\label{sec:experiments}
+
+\paragraph{Datasets and shifts.}
+We evaluate on a graded suite (small-to-large): MNIST, FashionMNIST, and CIFAR-10.
+For each we construct matched \emph{clean}, \emph{shifted}, and \emph{adversarial}
+splits so that a single model is scored under all three regimes:
+\begin{itemize}
+  \item \textbf{Clean:} standard test set (in-distribution).
+  \item \textbf{Shift:} covariate shift---rotations, corruptions, and (for CIFAR)
+        common-corruption style perturbations.
+  \item \textbf{Adversarial:} bounded $\ell_\infty$ PGD/FGSM perturbations; the
+        dataset where adversarial perturbation is expected to \emph{improve}
+        generalization is our key test of the ``hard-to-perturb concept''
+        hypothesis.
+\end{itemize}
+
+\paragraph{Models.}
+Baseline EBM vs.\ EBM + our tweaks (\Cref{sec:method}), matched on parameter count,
+sampler steps, and training budget. \todo{list backbone, step counts, $\varepsilon$}.
+
+\paragraph{Metrics.}
+Clean accuracy; accuracy under shift; adversarial accuracy at fixed $\varepsilon$;
+and a \emph{perturbation-stability} score = correlation / gap between clean and
+perturbed decisions. We report mean $\pm$ std over \todo{N} seeds.
+
+\paragraph{Protocol.}
+All runs are config-driven and seeded; device auto-selects MPS locally and CUDA on
+the L4 cluster. See \texttt{configs/} and \texttt{scripts/run.py}.

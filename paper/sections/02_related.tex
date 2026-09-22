@@ -1,0 +1,18 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Energy-based models.}
+EBMs assign a scalar energy $\Egy(x)$ to inputs and define a density
+$p_\theta(x) \propto \exp(-\Egy(x))$; training typically uses contrastive
+divergence with MCMC (e.g., Langevin) negatives \citep{lecun2006tutorial,
+du2019implicit}. \todo{position vs. JEM and modern EBM training}.
+
+\paragraph{Robustness and adversarial perturbation.}
+Small perturbations flip classifier decisions \citep{szegedy2014intriguing,
+goodfellow2015explaining}; adversarial training improves robustness and yields
+features that are more perceptually meaningful \citep{madry2018towards,
+ilyas2019features}. \todo{connect: EBMs and robustness}.
+
+\paragraph{Generalization under distribution shift.}
+\todo{cite shift benchmarks (e.g., corrupted/rotated variants) and the
+human-vs-model generalization gap literature}.

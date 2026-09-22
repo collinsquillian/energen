@@ -1,0 +1,70 @@
+% ============================================================
+% PHYS-240 project paper -- official NeurIPS 2026 style.
+%
+% Track/option is set on the \usepackage{neurips_2026} line below:
+%   (no option)  submission: anonymized + line numbers (for peer review)
+%   [preprint]   named author, "Preprint. Work in progress." footer  <- default here
+%   [final]      camera-ready (only for accepted papers)
+% See neurips_2026.tex header comments for all tracks.
+% ============================================================
+\documentclass{article}
+
+\PassOptionsToPackage{numbers,compress}{natbib}
+\usepackage[preprint]{neurips_2026}   % course paper -> preprint (shows author)
+
+% ---- packages from the official shell ----------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+% ---- added for this paper -----------------------------------
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{cleveref}          % load after hyperref
+
+% ---- macros -------------------------------------------------
+\newcommand{\Egy}{E_\theta}                 % energy function
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\graphicspath{{figures/}}
+
+% ============================================================
+\title{Concepts That Resist Perturbation:\\
+Probing Generalization in Energy-Based Models}
+
+\author{%
+  Jonas Witt \\
+  Harvard University \\
+  \texttt{jonaswitt@fas.harvard.edu} \\
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/00_abstract}
+\end{abstract}
+
+\input{sections/01_intro}
+\input{sections/02_related}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_results}
+\input{sections/06_conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% ---- NeurIPS paper checklist (required for actual NeurIPS submission;
+%      keep commented for the course paper unless the assignment asks for it) ----
+% \newpage
+% \input{checklist.tex}
+
+\end{document}

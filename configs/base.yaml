@@ -1,0 +1,10 @@
+# Minimal run config. Add experiment-specific knobs as the roadmap is defined.
+name: base
+seed: 0
+
+dataset: mnist
+data_root: ./data
+batch_size: 128
+
+out_dir: ./experiments
+device: auto        # auto | mps | cuda | cpu
