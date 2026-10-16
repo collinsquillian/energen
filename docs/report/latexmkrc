@@ -1,0 +1,8 @@
+$pdf_mode = 1;          # pdflatex
+$bibtex_use = 2;        # run bibtex as needed
+$out_dir = 'build';     # keep aux files out of the source tree
+$pdf_previewer = 'open -a Preview';
+@default_files = ('main.tex');
+# shared bibliography lives one level up in docs/shared/
+use Cwd qw(getcwd);
+ensure_path('BIBINPUTS', getcwd() . '/../shared//');

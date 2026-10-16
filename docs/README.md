@@ -1,0 +1,36 @@
+# docs — all written deliverables for energen
+
+One folder per document, one shared bibliography. Every document builds on its
+own with `latexmk` from inside its folder; output goes to that folder's `build/`
+(gitignored).
+
+```
+docs/
+├── shared/
+│   └── references.bib     # the single bib for every document — add entries here
+├── report/                # main NeurIPS-style paper (official neurips_2026.sty)
+│   ├── main.tex           # edit sections/*.tex, not this
+│   ├── sections/          # 00_abstract … 06_conclusion
+│   ├── figures/           # generated from ../../results/, never hand-edited
+│   └── latexmkrc
+└── intention/             # 3–5 sentence project intention (course submission)
+    ├── intention.tex
+    └── latexmkrc
+```
+
+## Build
+
+```bash
+cd docs/report    && latexmk -pdf main.tex        # -> docs/report/build/main.pdf
+cd docs/intention && latexmk -pdf intention.tex   # -> docs/intention/build/intention.pdf
+```
+
+Each `latexmkrc` adds `../shared/` to `BIBINPUTS`, so a document cites the shared
+bib with a plain `\bibliography{references}`.
+
+## Adding a document
+
+Copy `intention/` as a template (`cp -r intention progress-1`), rename the `.tex`,
+update `@default_files` in its `latexmkrc`, and add a line to the tree above.
+Planned: `proposal/` (≤500-word scope), `progress-*/` (check-ins), `slides/`
+(final presentation).

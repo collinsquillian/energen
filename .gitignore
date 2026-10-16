@@ -5,7 +5,8 @@ results/figures/*.pdf
 results/tables/*.tex
 
 # latex build
-paper/build/
+docs/*/build/
+_to_delete/
 *.aux
 *.log
 *.out

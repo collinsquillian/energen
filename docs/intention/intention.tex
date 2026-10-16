@@ -1,0 +1,30 @@
+% ============================================================
+% PHYS-240 / Neuro 240 -- project intention statement (3-5 sentences).
+% Standalone: compile with  pdflatex intention.tex
+% Also \input-able: the body is guarded so it can be pulled into main.tex.
+% ============================================================
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+
+\title{Training for and Probing Generalizing Invariances\\in Energy-Based Models\\[4pt]
+\bigskip
+\large Project intention}
+\author{Jonas Witt \\ PHYS-240 / Neuro 240, Harvard University}
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+Human generalization is admirably robust: we recognize concepts under transformations and nuisances we have never encountered, and our judgments rarely flip under small perturbations.
+
+Inspired by this, I would like to use my project to dive into energy-based models (EBMs), which learn an energy landscape over inputs rather than a decision boundary. To that extent, I plan to train an EBM to learn a specific invariance (e.g., viewpoint invariance). I am broadly interested in three things: 1) How the training and architectural design ought to be set up in order to elicit strong test-time generalization. In the case of a viewpoint invariance, I would hope to show that the model performs a process akin to ``mental rotation`` during inference. 2) I am equally interested in probing its energy landscape to characterize the concepts it has learnt (e.g., robustness margins) empirically. 3) And finally, I plan to compare its performance against standard architectural baselines as well as psychophysical laws (e.g., probability of generalizing between two stimuli decays exponentially with their energy distance).
+
+One of the main questions I still need to answer is whether to do this in the visual domain or use invariances from other domains.
+
+\end{document}

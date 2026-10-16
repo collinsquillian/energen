@@ -1,5 +1,0 @@
-$pdf_mode = 1;          # pdflatex
-$bibtex_use = 2;        # run bibtex/biber as needed
-$out_dir = 'build';     # keep aux files out of the source tree
-$pdf_previewer = 'open -a Preview';
-@default_files = ('main.tex');

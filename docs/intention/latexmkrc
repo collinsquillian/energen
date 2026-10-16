@@ -1,0 +1,6 @@
+$pdf_mode = 1;
+$out_dir = 'build';
+$pdf_previewer = 'open -a Preview';
+@default_files = ('intention.tex');
+use Cwd qw(getcwd);
+ensure_path('BIBINPUTS', getcwd() . '/../shared//');

@@ -17,16 +17,15 @@ shift and bounded adversarial perturbation. Adversarial perturbation is used as 
 
 ```
 energen/
-├── paper/            # official NeurIPS 2026 LaTeX (main.tex + sections/)
-│   ├── main.tex
-│   ├── sections/     # one .tex per section — edit these
-│   ├── references.bib
-│   └── figures/
+├── docs/             # all written deliverables (see docs/README.md)
+│   ├── shared/       # references.bib — one bib for every document
+│   ├── report/       # official NeurIPS 2026 LaTeX (main.tex + sections/)
+│   └── intention/    # project intention statement
 ├── ebmgen/           # the library (currently just config + utils scaffolding)
 ├── configs/          # one YAML per experiment (fully describes a run)
 ├── scripts/          # run.py (setup entry), slurm_job.sh (L4 cluster)
 ├── experiments/      # run outputs: checkpoints, logs (gitignored)
-└── results/          # tables/ + figures/ that feed the paper (gitignored)
+└── results/          # tables/ + figures/ that feed the report (gitignored)
 ```
 
 > **Status:** scaffolding only. The experiment internals (data, model,
@@ -59,19 +58,21 @@ for c in configs/*.yaml; do sbatch scripts/slurm_job.sh "$c"; done
 ## Build the paper
 
 ```bash
-cd paper
-latexmk -pdf main.tex     # output in paper/build/main.pdf
+cd docs/report
+latexmk -pdf main.tex     # output in docs/report/build/main.pdf
 ```
 
-Uses the **official NeurIPS 2026 style** (`paper/neurips_2026.sty`, bundled). The
+Other documents (intention statement, future progress reports) live beside it under
+`docs/`; see `docs/README.md`. The report uses the **official NeurIPS 2026 style**
+(`docs/report/neurips_2026.sty`, bundled). The
 track is set on the `\usepackage[preprint]{neurips_2026}` line in `main.tex`
 (`preprint` = named author; drop the option for anonymized submission; `final` for
-camera-ready). The NeurIPS checklist (`paper/checklist.tex`) is included but
+camera-ready). The NeurIPS checklist (`docs/report/checklist.tex`) is included but
 commented out at the bottom of `main.tex`.
 
 ## Intended loop (once experiments are defined)
 
 1. Add an experiment idea as a `configs/*.yaml` (+ code in `ebmgen/`).
 2. `python scripts/run.py --config configs/<x>.yaml`.
-3. Collect outputs from `experiments/` into `results/` and `paper/figures/`.
-4. Write up findings in `paper/sections/05_results.tex`; `latexmk -pdf`.
+3. Collect outputs from `experiments/` into `results/` and `docs/report/figures/`.
+4. Write up findings in `docs/report/sections/05_results.tex`; `latexmk -pdf`.
