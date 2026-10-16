@@ -6,6 +6,7 @@ results/tables/*.tex
 
 # latex build
 docs/*/build/
+docs/**/*.pdf
 _to_delete/
 *.aux
 *.log
