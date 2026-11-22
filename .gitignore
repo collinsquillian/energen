@@ -5,14 +5,16 @@ results/figures/*.pdf
 results/tables/*.tex
 
 # latex build
-docs/*/build/
-docs/**/*.pdf
+writing/*/build/
+writing/**/*.pdf
 _to_delete/
 *.aux
 *.log
 *.out
 *.bbl
 *.blg
+*.fls
+*.fdb_latexmk
 *.synctex.gz
 
 # python

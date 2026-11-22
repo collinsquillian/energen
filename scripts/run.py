@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ebmgen.config import Config
-from ebmgen import utils
+from ebm.config import Config
+from ebm import utils
 
 
 def main():

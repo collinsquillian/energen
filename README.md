@@ -21,7 +21,7 @@ energen/
 │   ├── shared/       # references.bib — one bib for every document
 │   ├── report/       # official NeurIPS 2026 LaTeX (main.tex + sections/)
 │   └── intention/    # project intention statement
-├── ebmgen/           # the library (currently just config + utils scaffolding)
+├── ebm/              # the library (currently just config + utils scaffolding)
 ├── configs/          # one YAML per experiment (fully describes a run)
 ├── scripts/          # run.py (setup entry), slurm_job.sh (L4 cluster)
 ├── experiments/      # run outputs: checkpoints, logs (gitignored)
@@ -72,7 +72,7 @@ commented out at the bottom of `main.tex`.
 
 ## Intended loop (once experiments are defined)
 
-1. Add an experiment idea as a `configs/*.yaml` (+ code in `ebmgen/`).
+1. Add an experiment idea as a `configs/*.yaml` (+ code in `ebm/`).
 2. `python scripts/run.py --config configs/<x>.yaml`.
 3. Collect outputs from `experiments/` into `results/` and `docs/report/figures/`.
 4. Write up findings in `docs/report/sections/05_results.tex`; `latexmk -pdf`.

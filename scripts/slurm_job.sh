@@ -5,7 +5,7 @@
 #   for c in configs/*.yaml; do sbatch scripts/slurm_job.sh "$c"; done
 #
 # Adjust partition/account/module lines to match your cluster.
-#SBATCH --job-name=ebmgen
+#SBATCH --job-name=energen
 #SBATCH --gres=gpu:l4:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
