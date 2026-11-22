@@ -1,0 +1,19 @@
+% Standalone build of Figure 1(b) for the PNG preview; compiled by fig1_png.sh.
+\documentclass[10pt,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,bbox}
+% NeurIPS font sizes, so the preview matches the paper
+\makeatletter
+\renewcommand{\normalsize}{\@setfontsize\normalsize\@xpt\@xipt}
+\renewcommand{\small}{\@setfontsize\small\@ixpt\@xpt}
+\renewcommand{\footnotesize}{\@setfontsize\footnotesize\@ixpt\@xpt}
+\renewcommand{\scriptsize}{\@setfontsize\scriptsize\@viipt\@viiipt}
+\makeatother
+\begin{document}
+\input{fig1_styles}
+\input{fig1b_architecture.tikz}
+\end{document}

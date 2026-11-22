@@ -1,0 +1,24 @@
+% Figure 1(a): the commutative square. Needs fig1_styles.tex.
+\begin{tikzpicture}[sq, font=\footnotesize, line width=0.8pt, bezier bounding box,
+    lbl/.style={font=\footnotesize, text=black!65},
+    loss/.style={draw=red!60!black, fill=red!10, rounded corners=2pt, inner sep=2.5pt, line width=0.6pt, font=\footnotesize}]
+  \node (x)  at (0,2.4) {\normalsize $x$};
+  \node (xp) at (3.3,2.4) {\normalsize $x'$};
+  \node (z)  at (0,0) {\normalsize $z$};
+  \node (zp) at (3.3,0) {\normalsize $\rho(t)z \approx z'$};
+  \draw[world, line width=0.8pt] (x) -- (xp) node[midway, above, lbl] {pixel-level transform $t^\star$};
+  \draw[flow, enccol, line width=0.8pt] (x) -- (z) node[midway, right, text=blue!55!black] {\small $f_\theta$};
+  \draw[flow, enccol, line width=0.8pt] (xp) -- (3.3,0.25) node[midway, left, text=blue!55!black] {\small $f_\theta$};
+  \draw[flow, actcol, line width=0.8pt] (z) -- (zp.west) node[midway, above, text=violet!70!black] {\small $\rho(t)$}
+    node[midway, below, lbl] {linear, shared};
+  \node[loss, below=3pt] at (zp.south) {$\mathcal{L}_{\text{trans}}$};
+  % decoder arcs: mirrored, so the loss boxes and g_psi labels sit at equal heights
+  \draw[deccol, dashed, line width=0.8pt] (z.west) to[out=180, in=-90] (-0.65,1.2);
+  \draw[flow, deccol, dashed, line width=0.8pt] (-0.65,1.2) to[out=90, in=180] (x.west);
+  \draw[deccol, dashed, line width=0.8pt] (zp.north east) to[out=60, in=-90] (4.35,1.2);
+  \draw[flow, deccol, dashed, line width=0.8pt] (4.35,1.2) to[out=90, in=0] (xp.east);
+  \node[loss] at (-0.65,1.2) {$\mathcal{L}_{\text{auto}}$};
+  \node[loss] at (4.35,1.2) {$\mathcal{L}_{\text{pred}}$};
+  \node[left,  text=orange!70!black] at (-0.65,0.55) {\small $g_\psi$};
+  \node[right, text=orange!70!black] at (4.35,0.55) {\small $g_\psi$};
+\end{tikzpicture}

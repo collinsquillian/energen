@@ -13,8 +13,11 @@ docs/
 │   ├── sections/          # 00_abstract … 06_conclusion
 │   ├── figures/           # generated from ../../results/, never hand-edited
 │   └── latexmkrc
-└── intention/             # 3–5 sentence project intention (course submission)
-    ├── intention.tex
+├── intention/             # 3–5 sentence project intention (course submission)
+│   ├── intention.tex
+│   └── latexmkrc
+└── midterm/               # informal ~2-page mid-term report (course submission)
+    ├── midterm.tex
     └── latexmkrc
 ```
 
@@ -23,6 +26,7 @@ docs/
 ```bash
 cd docs/report    && latexmk -pdf main.tex        # -> docs/report/build/main.pdf
 cd docs/intention && latexmk -pdf intention.tex   # -> docs/intention/build/intention.pdf
+cd docs/midterm   && latexmk -pdf midterm.tex     # -> docs/midterm/build/midterm.pdf
 ```
 
 Each `latexmkrc` adds `../shared/` to `BIBINPUTS`, so a document cites the shared

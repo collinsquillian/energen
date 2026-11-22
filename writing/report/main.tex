@@ -27,6 +27,18 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{graphicx}
+\usepackage{array}             % >{\raggedright} table columns
+\usepackage{tikz}              % model schematic (sections/fig_model.tex)
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,bbox}
+\usepackage{subcaption}        % subfigures (Figure 1)
+\usepackage{wrapfig}           % figures wrapped by text (Figures 2 and 3)
+\setlength{\columnsep}{20pt}   % gap between a wrapped figure and the text beside it (the paper is single-column, so nothing else uses it)
+% Keep the space around display equations from being compressed to fit more on a page. The style lets it shrink from 7pt to 2pt, which makes equation-heavy pages look crammed. The natural spacing is unchanged. Delete this block to restore the style default.
+\makeatletter
+\g@addto@macro\normalsize{\abovedisplayskip 7\p@ \@plus 2\p@ \@minus 1\p@ \belowdisplayskip\abovedisplayskip \belowdisplayshortskip 4\p@ \@plus 3\p@ \@minus 1\p@}
+\makeatother
+\normalsize
+\usepackage{enumitem}          % [label=(\alph*)] lists
 \usepackage{cleveref}          % load after hyperref
 
 % ---- macros -------------------------------------------------
@@ -36,13 +48,12 @@
 \graphicspath{{figures/}}
 
 % ============================================================
-\title{Concepts That Resist Perturbation:\\
-Probing Generalization in Energy-Based Models}
+\title{Training for and Probing Generalizing Invariances\\
+in Energy-Based Models}
 
 \author{%
   Jonas Witt \\
   Harvard University \\
-  \texttt{jonaswitt@fas.harvard.edu} \\
 }
 
 \begin{document}
@@ -54,13 +65,17 @@ Probing Generalization in Energy-Based Models}
 
 \input{sections/01_intro}
 \input{sections/02_related}
+\raggedbottom
+\pagebreak
 \input{sections/03_method}
 \input{sections/04_experiments}
 \input{sections/05_results}
 \input{sections/06_conclusion}
 
+\raggedbottom
+\pagebreak
 \bibliographystyle{plainnat}
-\bibliography{references}   % resolved via BIBINPUTS -> ../shared/ (see latexmkrc)
+\bibliography{references}   % resolved via BIBINPUTS -> ../shared/ (see latexmkrc); references.bib symlink covers plain pdflatex/bibtex builds
 
 % ---- NeurIPS paper checklist (required for actual NeurIPS submission;
 %      keep commented for the course paper unless the assignment asks for it) ----

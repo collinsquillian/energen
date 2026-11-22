@@ -1,0 +1,42 @@
+% Shared TikZ styles for Figure 1 (a) and (b): blue encoder, orange decoder, violet action, red losses.
+% The mug of the running example (side view), rotated by #1 degrees. The handle makes it asymmetric, so its orientation is visible.
+\def\mugshape#1{%
+  \begin{scope}[rotate=#1, scale=0.72]
+    % handle
+    \draw[blue!55!black, line width=1.1pt, line cap=butt]
+      (0.07,0.13) .. controls (0.33,0.17) and (0.33,-0.17) .. (0.07,-0.11);
+    % body, with rounded bottom corners
+    \fill[blue!55!black] (-0.25,0.24) -- (0.09,0.24) -- (0.09,-0.19)
+      arc[start angle=0, end angle=-90, radius=0.05] -- (-0.20,-0.24)
+      arc[start angle=270, end angle=180, radius=0.05] -- cycle;
+    % rim
+    \draw[white, line width=0.4pt, line cap=butt] (-0.25,0.17) -- (0.09,0.17);
+  \end{scope}%
+}
+\tikzset{
+  sq/.style={>=Latex, font=\scriptsize, line cap=round},
+  enccol/.style={draw=blue!55!black},
+  deccol/.style={draw=orange!70!black},
+  actcol/.style={draw=violet!70!black},
+  enc/.style={trapezium, trapezium angle=70, shape border rotate=270, enccol, fill=blue!12,
+              minimum height=5.5mm, minimum width=9mm, inner sep=0pt, line width=0.6pt, font=\footnotesize},
+  dec/.style={trapezium, trapezium angle=70, shape border rotate=90, deccol, fill=orange!15,
+              minimum height=5.5mm, minimum width=9mm, inner sep=0pt, line width=0.6pt, font=\footnotesize},
+  loss/.style={draw=red!60!black, fill=red!10, rounded corners=2pt, inner sep=2pt, line width=0.5pt},
+  lbl/.style={font=\scriptsize, text=black!65},
+  flow/.style={->, line width=0.6pt},
+  cmp/.style={<->, line width=0.5pt, densely dashed, red!60!black},
+  world/.style={->, line width=0.6pt, black!50, densely dotted},
+  % a 2D mug without a frame; the OBJECT is rotated by #1 degrees.
+  mug/.pic={\mugshape{#1}},
+  % image of the mug in a fixed frame; the OBJECT is rotated by #1 degrees.
+  image/.pic={
+    \draw[fill=white, line width=0.5pt] (-0.33,-0.33) rectangle (0.33,0.33);
+    \mugshape{#1}
+  },
+  % latent code: a column of five cells shaded in colour #1
+  zvec/.pic={
+    \foreach \i/\s in {0/55,1/30,2/70,3/20,4/45}
+      \draw[fill=#1!\s, draw=#1!60!black, line width=0.4pt] (-0.08,{0.4-0.16*\i}) rectangle ++(0.16,-0.16);
+  },
+}

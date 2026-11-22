@@ -1,0 +1,194 @@
+% ============================================================
+% PHYS-240 / Neuro 240 -- mid-term report.
+% Layout modelled on a Nature article: left-aligned title block, bold summary
+% paragraph, sans-serif headings, superscript citations.
+% Build:  latexmk -pdf midterm.tex   -> build/midterm.pdf
+% Figures are read from ../report/figures/ (one source for both documents);
+% citations resolve against ../shared/references.bib (see latexmkrc).
+% ============================================================
+\documentclass[10pt]{article}
+
+% ---- page and fonts -----------------------------------------
+% Same fonts as the report. The text block is wider (7in against 5.5in), so the
+% figures get their own wrappers below; the drawings themselves are the report's.
+\usepackage[letterpaper, textwidth=7in, textheight=9.7in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}   % Times
+\renewcommand{\sfdefault}{phv}   % Helvetica, for title and headings
+\usepackage{microtype}
+\usepackage{xcolor}
+
+% ---- packages needed by the report excerpt -------------------
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,bbox}
+\usepackage{subcaption}
+\usepackage{wrapfig}
+\usepackage{needspace}       % keeps a wrapped figure from straddling a page break
+\setlength{\columnsep}{20pt}   % gap between a wrapped figure and the text beside it
+\usepackage[super,sort&compress]{natbib}
+\usepackage[colorlinks,allcolors=blue!45!black]{hyperref}
+\usepackage{cleveref}          % load after hyperref
+
+% ---- macros (same as docs/report/main.tex) ------------------
+\newcommand{\Egy}{E_\theta}                 % energy function
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\makeatletter
+\def\input@path{{../report/}}   % \input{figures/...} finds the report's figures
+\makeatother
+
+% ---- headings: sans-serif, bold, left-aligned, unnumbered ----
+\setcounter{secnumdepth}{0}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}{-2.4ex \@plus -.6ex \@minus -.2ex}{0.9ex}{\normalfont\sffamily\bfseries\large\raggedright}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-2ex \@plus -.5ex \@minus -.2ex}{0.6ex}{\normalfont\sffamily\bfseries\normalsize\raggedright}}
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}{1.4ex \@plus .4ex \@minus .2ex}{-0.6em}{\normalfont\sffamily\bfseries\small}}
+\makeatother
+
+% ---- captions and cross-references: "Fig. 1 | ...", "equation (1)" ----
+\DeclareCaptionLabelSeparator{bar}{\,\,|\,\,}
+\captionsetup{font=small, labelfont={bf,sf}, labelsep=bar, justification=justified, singlelinecheck=false}
+\renewcommand{\figurename}{Fig.}
+\captionsetup[subfigure]{font=footnotesize, labelfont=md, labelsep=space, justification=centering, singlelinecheck=true}
+\crefname{figure}{Fig.}{Figs.}
+\Crefname{figure}{Figure}{Figures}
+\crefname{equation}{equation}{equations}
+\Crefname{equation}{Equation}{Equations}
+
+% ---- references: Nature format --------------------------------
+\setcitestyle{citesep={,}}               % superscripts read 1,2 and not 1;2
+\renewcommand{\bibnumfmt}[1]{#1.}        % list labels read "1." and not "[1]"
+\renewcommand{\bibfont}{\normalsize}       % same size as the body text
+\setlength{\bibsep}{0pt plus 1pt}
+
+% ---- title block ---------------------------------------------
+\newcommand{\reportdate}{\number\day~\ifcase\month\or January\or February\or March\or April\or May\or June\or July\or August\or September\or October\or November\or December\fi~\number\year}
+% \metaline{left}{right}: one meta line with a left-aligned and a right-aligned part
+\newcommand{\metaline}[2]{\makebox[\linewidth]{#1\hfill #2}}
+% \titleblock{title}{authors}{meta lines: document type, course, date}
+\newcommand{\titleblock}[3]{%
+  \begingroup
+  \setlength{\parindent}{0pt}\raggedright
+  {\sffamily\bfseries\fontsize{20}{24}\selectfont #1\par}
+  \vspace{10pt}
+  {\sffamily\bfseries\normalsize #2\par}
+  \vspace{4pt}
+  {\sffamily\footnotesize #3\par}
+  \vspace{8pt}{\color{black!25}\hrule height 0.4pt}\vspace{10pt}
+  \endgroup
+}
+% The summary paragraph that opens the report, set in bold.
+\newenvironment{summary}{\noindent\bfseries\ignorespaces}{\par\medskip}
+% End matter (declarations), set at body size with a run-in heading: \begin{declaration}{heading} ... \end{declaration}
+\newenvironment{declaration}[1]{\par\addvspace{2.2ex}\noindent{\sffamily\bfseries #1}\quad\ignorespaces}{\par}
+
+\hypersetup{pdftitle={Training for and Probing Generalizing Invariances in Energy-Based Models: Midterm Report}, pdfauthor={Jonas Witt}}
+
+\begin{document}
+\raggedbottom
+
+\titleblock
+  {Training for and Probing Generalizing Invariances in Energy-Based Models}
+  {Jonas Witt}
+  {\metaline{Individual project}{Midterm report}\\
+   \metaline{PHYS-240 / Neuro 240}{\reportdate}}
+
+\noindent
+Human generalization is admirably robust. We recognize a mug whether we see it from the side, from above or upside down. At the same time we can tell how the mug is turned, imagine turning it back, and can effortlessly devise a motion trajectory to grab its handle. Our decision to identify the object as a mug is unaffected by the viewpoint (it is \emph{invariant}). However, as the example demonstrates, our internal representation of the mug arguably still contains viewpoint information (it is \emph{equivariant}). This suggests that invariant decisions need not come from invariant representations. They can instead result from an invariant process at test time that operates on equivariant representations.\bigskip
+
+\noindent The previous paragraph is from the working draft of my final report, which I am writing in parallel. It motivates the question of this project. Decisions that generalize must be invariant to noise, and I argue that research has historically overestimated the role of representation learning in achieving this invariance and underestimated the mechanisms that may be at play during test-time inference. Therefore, I ask whether energy minimization at test time, in an energy-based model, can serve as a mechanism for invariant decision making. I use object identification as the example and study how visual transformations affect the ability of the model, and of humans, to classify objects correctly. So far, I have reviewed the literature from three main streams of research: on energy-based models \citep{lecun2006tutorial}, on learning transformations as linear operations in a latent space \citep{hinton2011transforming}, and on mental rotation in cognitive science \citep{shepard1971mental}. I have designed the model and specified its training objective around loss terms on the autoencoding, the latent transformation learning, and the prediction of transformed object images (see loss terms in \cref{fig:square}). Similarly, I have iterated on the test-time inference method, which I describe in detail below using a sample from the working draft of my report.
+
+In the next week, I plan to start the implementation of the initial experiments which I have laid out along a ladder of decreasing supervision. On the first rung, the model is fully supervised: it is given the label of every training image (MNIST), the transformation between two training views (using only in-plane rotation) and the linear operator that acts in the latent space (rotation matrix). Subsequent rungs remove the supervision of the training data and the given operators, which the model must then learn itself. I also plan to add further transformations (e.g., zoom, brightness, translation) and composed transforms. Initial experiments will focus solely on MNIST \citep{lecun1998gradient}. Afterwards, I plan to scale to Fashion-MNIST \citep{xiao2017fashion}, which has more complex shapes and finally, I hope to extend the approach to photographs of real-world objects on a turntable (the COIL-100 dataset \citep{nene1996coil}).\bigskip
+
+\noindent The section below is an excerpt from my working draft which describes my modeling approach and the inference regime.
+
+% ============================================================
+% Excerpt from ../report/sections/03_method.tex: the opening of Section 3 and
+% Section 3.1 without the "Linear Latent Action" paragraph. Changes against
+% the report: references to the omitted parts are replaced by a pointer to the
+% full report, the commutation condition (Equation 1 there) is stated inline
+% where the energy uses it, and \Cref inside a sentence is \cref.
+% ============================================================
+\section{Model}
+\label{sec:method}
+
+% Figure 1: same panels as ../report/figures/fig1_square.tex, slightly enlarged and placed at the bottom of the first page.
+\input{figures/fig1_styles}
+\newcommand{\figonescale}{1.3}   % common zoom of both panels (1.065 in the report); the two box widths below are the panels' drawn widths at this zoom
+\begin{figure}[!b]
+  \centering
+  \begin{subfigure}[b]{0.46\linewidth}
+    \centering
+    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1a_square.tikz}}}
+    \caption{The commutative square.}
+    \label{fig:square-a}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.503\linewidth}
+    \centering
+    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1b_architecture.tikz}}}
+    \caption{The same model as an architecture.}
+    \label{fig:square-b}
+  \end{subfigure}
+  \caption{Whatever change $t^\star$ the object experiences between two views $x$ and $x'$, its change between encodings $z$ and $z'$ follows a linear matrix operation which is shared by all objects. Colours indicate the encoder (blue), the decoder (orange), the action (violet) and the losses (red). $\mathcal{L}_{\text{auto}}$ compares the decoded $z$ with $x$, $\mathcal{L}_{\text{trans}}$ the transformed embedding $\rho(t)z$ with $z'$, and $\mathcal{L}_{\text{pred}}$ the decoded transported embedding $\hat x'=g_\psi(\rho(t)z)$ with $x'$.}
+  \label{fig:square}
+\end{figure}
+In this work, we cast recognition as an invariant decision making process over equivariant representations. We refer to the condition an object is in after it has undergone a transformation as its \emph{state} $\varphi$. We learn an energy $\Egy(x,\varphi,y)$ that scores how well object $y$ in state $\varphi$ explains image $x$, and recognize an object by minimizing this energy: $(\hat y,\hat\varphi) = \arg\min_{y,\varphi}\Egy(x,\varphi,y)$.
+
+We describe the model in a fully supervised setting in which it has access to the label of every training image, the transformation between two training views and a dictionary of generators that produce the transformations. In this setting, we formulate the minimization objective at inference time. The parameterization of the action, the learning of the energy landscape and the step-by-step removal of the supervision are the topics of subsequent sections.
+
+\subsection{Recognition as Energy Minimization}
+\label{sec:inference}
+
+Recognizing objects under a transformation, such as a rotation, a translation or a change of scale or viewpoint, is typically formulated as a feed-forward map from an image to a label, in which the representation is trained to be invariant. Capsule networks \citep{sabour2017dynamic} and transforming autoencoders \citep{hinton2011transforming} keep the transformation in an equivariant embedding. However, they also infer these parameters feed-forward.
+
+In this work, we instead search over the transformation explicitly. We formulate the model for a general transformation with parameters $t\in\R^n$. Our model, illustrated in \cref{fig:square}, consists of three main parts: an encoder $f_\theta:x\mapsto z\in\R^D$ that maps an image to an embedding, a linear action $\rho(t)\in\R^{D\times D}$ that moves the embedding when the object is transformed by $t^\star$, and a decoder $g_\psi:z\mapsto x$ (only during training). We parameterize the encoder $f_\theta$ as a convolutional network. The decoder $g_\psi$ mirrors the encoder with transposed convolutions. Together, they implicitly define an energy landscape.
+
+\paragraph{Energy Landscape.}
+Energy-based models allow us to formalize recognition of an object and its transformation as a search over latent variables \citep{lecun2006tutorial}. Kaba et al.\ \citep{kaba2023canonicalization} and Osadchy et al.\ \citep{osadchy2007synergistic} minimize the energy over rotation of some stimulus, using a hand-designed manifold with a simpler version of our embedding.\hfill\null % \hfill\null keeps wrapfig from justifying this line when it breaks the paragraph here
+\Needspace{17\baselineskip}% the figure wraps 17 lines; start a new page here if they do not fit on this one
+\begin{wrapfigure}[17]{r}{2.05in}% same drawing as ../report/figures/fig3_landscape.tex
+  \centering
+  \vspace{-11pt}
+  \input{figures/fig3_landscape.tikz}
+  \caption{Energy of an image $x$ of a rotated mug. Each reference $r$ gives one curve over the rotation $t$. The images show $x$ after $t$ is applied. The lowest minimum gives $(\hat r,\hat t)$.}
+  \label{fig:landscape}
+\end{wrapfigure}% the % swallows the newline, which would otherwise become a space at the start of the resumed text
+We instead let the latent variable be a general transformation $t$, and give each object its own reference on the manifold of a \emph{shared action}. Given an image $x$, a hypothesized transformation $t$ and a reference $r$ (an object in its standard pose), the following energy measures how well the reference $r$ explains the image $x$ once the transformation $t$ is applied to its encoding.
+\begin{equation}
+  \Egy(x,t,r) \;=\; \big\lVert \rho(t)\,f_\theta(x) - r \big\rVert^2 .
+  \label{eq:energy-generic}
+\end{equation}
+If the square in \cref{fig:square} commutes, $f_\theta(x')=\rho(t^\star)f_\theta(x)$, and $r$ is the embedding of the object after $t^\star$, then $\Egy(x,t^\star,r)=0$, so the true explanation minimizes the energy. Recognition at test-time is the problem of identifying the best explanation where the predicted label is the identity of $\hat r$ and $\hat t$ is the inferred transformation.
+\begin{equation}
+  (\hat r,\hat t) = \arg\min_{r,\,t}\ \Egy(x,t,r).
+  \label{eq:readout}
+\end{equation}
+\Cref{fig:landscape} illustrates this readout for a rotated mug. A transformed input continues to be identified as $\hat r$ but at a different $\hat t$. This makes invariance a property of the inference process. Crucially, the information about the transformed state of the object remains stored in its embedding.
+
+\paragraph{Inference by Descent.}
+Given a test image $x$, we encode it once, $z=f_\theta(x)$, and minimize \cref{eq:energy-generic} over the transformation by gradient descent, in parallel for every object class.
+\begin{equation}
+  t^{(k+1)} = t^{(k)} - \eta\,\partial_t \Egy(x,t^{(k)},r)
+  \qquad \lVert t^{(k+1)}-t^{(k)}\rVert\le\Delta_{\max}
+  \label{eq:descent}
+\end{equation}
+Here $t^{(k)}$ is the estimate after $k$ steps, $\eta$ is the step size and $\Delta_{\max}$ bounds the length of each step. We initialize $t^{(0)}=0$ and repeat the step until the energy stops decreasing, which is a natural halting criterion for energy-based models. The prediction is the reference with the lowest final energy.
+Besides the prediction, we also read out the trajectory $t^{(k)}$, namely the number of steps and their traced path, as well as the decodings $g_\psi(\rho(t^{(k)})z)$ along the path. Since this is a well described trajectory that can be measured, we can compare it against psychological laws \citep{shepard1971mental}, such as the experimental evidence on linear mental rotation in humans.
+
+% Disclosure of AI use, placed before the references and written to the common
+% elements of journal policies (Elsevier, Nature Portfolio, ICMJE): name the
+% tool, state what it was used for, state the human oversight, and take
+% responsibility for the content. Keep the list of tools and uses accurate.
+\par\vfill   % push the declaration and the references to the bottom of the page; the free space sits above them
+\begin{declaration}{Declaration of generative AI use:}
+In this project so far, I have made use of AI to support several phases of my work: assisting with the search and survey of related literature, discussing and checking the model formulation, preparing figures, as well as assisting with early drafts of this manuscript and typesetting in LaTeX. Whenever I used AI-assisted content, I carefully reviewed its output and take full responsibility for all of my work.
+\end{declaration}
+
+\bibliographystyle{naturemag}   % Nature format, numbered in order of citation. It carries no author names, so write them out instead of using \citet
+\bibliography{references}   % resolved via BIBINPUTS -> ../shared/ (see latexmkrc)
+
+\end{document}

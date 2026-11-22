@@ -1,0 +1,22 @@
+% Figure 1, the commitment of Section 3 (TikZ): (a) the commutative square, (b) the same model as
+% an architecture. Both share notation and colours and are enlarged together by
+% \figonescale, so their fonts stay equal. Input from sections/03_method.tex; PNG previews are built by fig1_png.sh.
+\input{figures/fig1_styles}
+\newcommand{\figonescale}{1.065}   % common zoom of both panels; the two box widths below are the panels' drawn widths at this zoom
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[b]{0.45\linewidth}
+    \centering
+    \makebox[\linewidth][c]{\hspace{4.4pt}\scalebox{\figonescale}{\input{figures/fig1a_square.tikz}}}% the shift aligns the drawing with the left text margin
+    \caption{The commutative square.}
+    \label{fig:square-a}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.506\linewidth}
+    \centering
+    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1b_architecture.tikz}}\hspace{1.6pt}}% the shift aligns the drawing with the right text margin
+    \caption{The same model as an architecture.}
+    \label{fig:square-b}
+  \end{subfigure}
+  \caption{Whatever change $t^\star$ the object experiences between two views $x$ and $x'$, its change between encodings $z$ and $z'$ follows a linear matrix operation which is shared by all objects. Colours mark the encoder (blue), the decoder (orange), the action (violet) and the losses (red). $\mathcal{L}_{\text{auto}}$ compares the decoded $z$ with $x$, $\mathcal{L}_{\text{trans}}$ the transformed embedding $\rho(t)z$ with $z'$, and $\mathcal{L}_{\text{pred}}$ the decoded transported embedding $\hat x'=g_\psi(\rho(t)z)$ with $x'$.}
+  \label{fig:square}
+\end{figure}

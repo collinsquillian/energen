@@ -1,34 +1,198 @@
-\section{Method}
+\section{Model}
 \label{sec:method}
 
-\paragraph{Background: EBMs.}
-We model an unnormalized density $p_\theta(x) \propto \exp(-\Egy(x))$ with a neural
-energy $\Egy: \R^d \to \R$. We train by approximate maximum likelihood, contrasting
-data samples against negatives drawn by Stochastic Gradient Langevin Dynamics (SGLD):
+\input{figures/fig1_square}
+Human generalization is admirably robust. We recognize a mug whether we see it from the side, from above or upside down. At the same time we can tell how the mug is turned, imagine turning it back, and can effortlessly devise a motion trajectory to grab its handle. Our decision is unaffected by the viewpoint (it is \emph{invariant}). However, as the example demonstartes, our internal representation of the mug arguably still contains viewpoint information (it is \emph{equivariant}). This suggests that invariant decisions need not come from invariant representations. They can instead result from an invariant process at test time that operates on equivariant representations.
+
+In this work, we cast recognition as such a process. We refer to the condition an object is in after it has undergone a transformation as its \emph{state} $\varphi$. We learn an energy $\Egy(x,\varphi,y)$ that scores how well object $y$ in state $\varphi$ explains image $x$, and recognize an object by minimizing this energy: $(\hat y,\hat\varphi) = \arg\min_{y,\varphi}\Egy(x,\varphi,y)$.
+
+We first describe the model in a fully supervised setting in which it has access to the label of every training image, the transformation between two training views and a dictionary of generators that produce the transformations. In this setting, we formulate the minimization objective at inference time (\Cref{sec:inference}), and discuss how to learn the energy landscape (\Cref{sec:learning}). We then remove the supervision step by step, first taking away the labels, the states and the change between views, so that the model must train from streams of frames, and eventually the internal set of generators, so that it must learn its own dictionary of transformation primitives (\Cref{sec:ladder}).
+
+\subsection{Recognition as Energy Minimization}
+\label{sec:inference}
+
+Recognizing objects under a transformation, such as a rotation, a translation or a change of scale or viewpoint, is typically formulated as a feed-forward map from an image to a label, in which the representation is trained to be invariant \citep{bengio2007scaling}. Capsule networks and transforming autoencoders \citep{sabour2017dynamic, hinton2018matrix} keep the transformation in an equivariant embedding. However, they also infer these parameters feed-forward.
+
+In this work, we instead search over the transformation explicitly. We formulate the model for a general transformation with parameters $t\in\R^n$. Our model, illustrated in \Cref{fig:square}, consists of three main parts: an encoder $f_\theta:x\mapsto z\in\R^D$ that maps an image to an embedding, a linear action $\rho(t)\in\R^{D\times D}$ that moves the embedding when the object is transformed by $t^\star$, and a decoder $g_\psi:z\mapsto x$ (only during training). We parameterize the encoder $f_\theta$ as a small convolutional network. The decoder $g_\psi$ mirrors the encoder with transposed convolutions. Together, they implicitely define an energy landscape.
+
+\paragraph{Linear Latent Action.}
+A transformation that acts on an object is generally highly nonlinear in pixel space. However, any smooth and invertible transformation is guaranteed to have a linear analoge in a sufficiently abstract latent space. It is the role of the encoder to identify such a space. The idea of modelling a transformation through a learned generator dates back at least to \citet{rao1999lie}, who applied the matrix exponential of the generator directly to pixels (\Cref{fig:generator}). The transforming autoencoder \citep{hinton2011transforming} later moved the transformation into a learned embedding. In line with this work \citep{miao2007lie, cohen2015transformation, connor2020transport, koyama2024nft}, we require that for any image $x$ and image $x'$ of the same object after a transformation $t^\star$ their encodings differ by a matrix $\rho(t^\star)$ such that the square in \Cref{fig:square} commutes.
 \begin{equation}
-  x_{t+1} = x_t - \tfrac{\lambda}{2}\,\nabla_x \Egy(x_t) + \sqrt{\lambda}\,\epsilon_t,
-  \quad \epsilon_t \sim \mathcal{N}(0, I).
-  \label{eq:sgld}
+  f_\theta(x') \;=\; \rho(t^\star)\, f_\theta(x).
+  \label{eq:square}
 \end{equation}
-The gradient of the log-likelihood is approximated by the contrastive term
-$\nabla_\theta \big(\Egy(x^+) - \Egy(x^-)\big)$ over positives $x^+$ and negatives
-$x^-$ from \Cref{eq:sgld}.
 
-\paragraph{Architectural tweaks (hypothesis-driven).}
-Our tweaks target energy landscapes that are stable under input perturbation---i.e.,
-concepts that are hard to perturb. Candidate levers (ablated in \Cref{sec:results}):
-\begin{itemize}
-  \item \textbf{Spectral / Lipschitz control} on energy layers, bounding
-        $\|\nabla_x \Egy\|$ so nearby inputs have nearby energy.
-  \item \textbf{Smooth activations} (e.g., softplus/GELU vs.\ ReLU) for smoother
-        gradients used by both SGLD and adversarial probes.
-  \item \textbf{Gradient / energy regularizers} penalizing sharp curvature around
-        data.
-\end{itemize}
-\todo{finalize the exact tweak(s) that are the paper's contribution}.
+\input{figures/fig2_generator}
+The linear action $\rho$ is shared across objects and compositional $\rho(s)\rho(t) =\rho(s\circ t)$. We parameterize the action by a set of generators
+\begin{equation}
+  \rho(t)=\exp\!\Big(\sum_{i=1}^{n} t_i A_i\Big),
+  \label{eq:exp}
+\end{equation}
+where $A_i\in\R^{D\times D}$ is the $i$-th generator and $t_i$ is the amount of change of kind $i$. Under this parameterization, $\rho(0)=I$, $\rho(t)\approx I+\sum_i t_iA_i$ for small $t$. Intuitively, $A_i$ is the velocity of the embedding under a unit change of kind $i$, and the exponential follows this velocity in infinitely many small steps (\Cref{fig:generator}). The generators determine which transformations the model can represent. In the supervised setting, they are given to the model as structural knowledge, for example as a block-diagonal matrix for rotation.
 
-\paragraph{Perturbation-stability objective.}
-We optionally add a stability penalty encouraging low energy change under a bounded
-perturbation $\delta$, $\max_{\|\delta\|\le \varepsilon} |\Egy(x+\delta)-\Egy(x)|$,
-approximated by a few PGD steps---linking training directly to the probe in
-\Cref{sec:experiments}.
+\paragraph{Energy Landscape.}
+Energy-based models allow us to formalize recognition of an object and its transformation as a search over latent variables \citep{lecun2006tutorial}. \citet{kaba2023canonicalization, osadchy2007synergistic} minimize the energy over rotation of some stimulus, using a hand-designed manifold with a much simpler version of our embedding.\hfill\null % \hfill\null keeps wrapfig from justifying this line when it breaks the paragraph here
+\input{figures/fig3_landscape}% the % swallows the newline, which would otherwise become a space at the start of the resumed text
+We instead let the latent variable be a general transformation $t$, and give each object its own reference on the manifold of a \emph{shared action}. Given an image $x$, a hypothesized transformation $t$ and a reference $r$, the following energy measures how well the reference $r$ explains the image $x$ once the transformation $t$ is applied to its encoding.
+\begin{equation}
+  \Egy(x,t,r) \;=\; \big\lVert \rho(t)\,f_\theta(x) - r \big\rVert^2 .
+  \label{eq:energy-generic}
+\end{equation}
+If the square commutes and $r$ is the embedding of the object after $t^\star$, \Cref{eq:square} gives $\Egy(x,t^\star,r)=0$, so the true explanation minimizes the energy. Recognition at test-time is the problem of identifying the best explanation where the predicted label is the identity of $\hat r$ and $\hat t$ is the inferred transformation.
+\begin{equation}
+  (\hat r,\hat t) = \arg\min_{r,\,t}\ \Egy(x,t,r).
+  \label{eq:readout}
+\end{equation}
+\Cref{fig:landscape} illustrates this readout for a rotated mug. A transformed input continues to be identified as $\hat r$ but at a different $\hat t$. Invariance is a property of the inference process. Crucially, the information about the transformed state of the object remains stored in its embedding.
+
+\paragraph{Inference by Descent.}
+Given a test image $x$, we encode it once, $z=f_\theta(x)$, and minimize \Cref{eq:energy-generic} over the transformation by gradient descent, in parallel for every object class.
+\begin{equation}
+  t^{(k+1)} = t^{(k)} - \eta\,\partial_t \Egy(z,t^{(k)},r)
+  \qquad \lVert t^{(k+1)}-t^{(k)}\rVert\le\Delta_{\max}
+  \label{eq:descent}
+\end{equation}
+Here $t^{(k)}$ is the estimate after $k$ steps, $\eta$ is the step size and $\Delta_{\max}$ bounds the length of each step. We initialize $t^{(0)}=0$ and repeat the step until the energy stops decreasing, which is a natural halting criterion for energy-based models. The prediction is the reference with the lowest final energy.
+Besides the prediction, we also read out the trajectory $t^{(k)}$, namely the number of steps and their traced path, as well as the decodings $g_\psi(\rho(t^{(k)})z)$ along the path. Since this is a well described trajectory that can be measured, we can compare it against psychological laws.
+
+\subsection{Learning the Energy Landscape}
+\label{sec:learning}
+
+\begin{table}[b]
+	\centering
+	\footnotesize
+	\caption{\textbf{Training losses.} ``Trains'' lists the parameters that receive gradient; ``absent'' the parts the loss cannot see. The oracle decode $\lVert g_\psi(f_\theta(x'))-x'\rVert^2$ is a diagnostic and never optimized. The change $t$ is set to the true change $t^\star$ when it is given and inferred otherwise.}
+	\label{tab:signals}
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{
+			>{\raggedright\arraybackslash}p{0.11\linewidth}
+			>{\raggedright\arraybackslash}p{0.26\linewidth}
+			>{\raggedright\arraybackslash}p{0.15\linewidth}
+			>{\raggedright\arraybackslash}p{0.07\linewidth}
+			>{\raggedright\arraybackslash}p{0.30\linewidth}}
+		\toprule
+		\textbf{Loss} & \textbf{Objective} & \textbf{Trains} & \textbf{Absent} & \textbf{Role} \\
+		\midrule
+		$\mathcal{L}_{\text{auto}}$ auto\-encoding
+		& $\lVert g_\psi(f_\theta(x))-x\rVert^2$; one frame, no change
+		& $f_\theta$, $g_\psi$
+		& $\rho$, $t$
+		& Makes $z$ carry the frame; gives the decoder a target before any change is learned. \\
+		\addlinespace
+		$\mathcal{L}_{\text{trans}}$ latent transport
+		& $\lVert \rho(t)f_\theta(x)-f_\theta(x')\rVert^2$; compares two encodings
+		& $f_\theta$; $A_i$ when learned
+		& $g_\psi$
+		& Fits the action against the encoder's geometry, so its errors are its own. Admits a constant encoder; never used alone. \\
+		\addlinespace
+		$\mathcal{L}_{\text{pred}}$ prediction
+		& $\lVert g_\psi(\rho(t)f_\theta(x))-x'\rVert^2$; encode, change, decode, compare to the next view
+		& $f_\theta$, $g_\psi$; $A_i$ when learned
+		& --
+		& Makes the square commute in pixels; ties all parts together and rules out collapse. \\
+		\midrule
+		$\mathcal{L}_{\text{land}}$ landscape
+		& cross-entropy between a target $q$ over explanations of $x$ and the Boltzmann distribution of $\Egy$, \Cref{eq:land}
+		& $f_\theta$, $\beta$; $c_y$ at rung 1; $A_i$ when learned
+		& $g_\psi$
+		& Minimum at the true explanation, raised at every competitor; gives test-time descent its meaning. \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+We next discuss how to learn the model. Training must guarantee two things: the square in \Cref{fig:square} commutes, and the energy is lowest at the correct explanation (object class and transformation combined). We use one group of losses for each, summarized in \Cref{tab:signals}.
+
+\paragraph{Making the Square Commute.}
+Given two views $x$ and $x'$ related by a change $t^\star$, the square yields three discrepancies. The autoencoding loss $\mathcal{L}_{\text{auto}}$ decodes the embedding of one view and compares it to that view. The latent transport loss $\mathcal{L}_{\text{trans}}=\Egy(x,t^\star,f_\theta(x'))$ compares the transported embedding to the encoding of the second view. The prediction loss $\mathcal{L}_{\text{pred}}$ decodes the transported embedding and compares it to the second view $x'$. A large $\mathcal{L}_{\text{trans}}$ with a small $\mathcal{L}_{\text{auto}}$ indicates a poor action, while a large $\mathcal{L}_{\text{pred}}$ with a small $\mathcal{L}_{\text{trans}}$ indicates a poor decoder.
+
+\paragraph{Shaping the Energy Landscape.}
+None of the three losses above raises the energy of \emph{wrong} explanations. As a result, the minimum of the energy is not guaranteed to lie at the correct object. A reference $r'$ of a different object may happen to lie close to the transported embedding, or the same object may be explained equally well at a different transformation. Test-time descent then converges to the wrong explanation, even though the square commutes perfectly. We therefore add a loss that acts on the energy directly. Let $(t^\star,r^\star)$ be the true explanation of an image $x$ and let $\mathcal{C}(x)$ be a set of candidate explanations $(t,r)$ that contains it, which we specify below. We turn the energies into a Boltzmann distribution over this set and train it towards a target distribution $q(\cdot\mid x)$ over the same set by cross-entropy,
+\begin{equation}
+  \mathcal{L}_{\text{land}} \;=\; -\!\!\sum_{(t,r)\in\mathcal{C}(x)}\!\! q(t,r\mid x)\,\log p(t,r\mid x),
+  \qquad
+  p(t,r\mid x) \;=\; \frac{e^{-\beta\,\Egy(x,t,r)}}{\sum_{(t',r')\in\mathcal{C}(x)} e^{-\beta\,\Egy(x,t',r')}},
+  \label{eq:land}
+\end{equation}
+where $\beta$ is a learned inverse temperature. Since \Cref{eq:readout} only compares energies, their scale is otherwise unconstrained and $\beta$ fixes it. The target is where supervision enters. When the true explanation is known, $q$ is one-hot at $(t^\star,r^\star)$ and \Cref{eq:land} reduces to $-\log p(t^\star,r^\star\mid x)$, the negative log-likelihood loss of \citet{lecun2006tutorial} with the partition sum restricted to the candidate set. \Cref{sec:ladder} replaces the one-hot target by one that the model constructs itself. The gradient of the loss with respect to the energy of each candidate is $\beta\,(p-q)$: an explanation is pushed down where the target puts more mass than the model, and pulled up where the model puts more mass than the target. With a one-hot target these are the familiar two terms, the true energy pushed down with weight one and every competitor pulled up with its Boltzmann weight. Competitors that currently explain the image almost as well as the truth are therefore raised the most, and once $p$ matches $q$ the gradient vanishes. The loss shapes the \emph{ordering} of energies, which is what descent reads out, and leaves the square losses to determine their values. Unlike the latent transport loss, it does not admit a collapsed encoder, since a constant embedding assigns the same energy to every reference.
+
+\paragraph{Candidate Explanations.}
+In the supervised setting, the reference of object $y$ is a learned prototype $c_y\in\R^D$, which plays the role of the embedding of the object in its canonical state, and the true transformation $t^\star=-\varphi$ is the one that undoes the given state. The candidate set is the product of all prototypes with a regular grid of transformations, $\mathcal{C}(x)=\{(t_j,c_{y'})\}$, so that a wrong object at the right transformation and the right object at a wrong transformation both act as competitors. The loss thus raises barriers in both directions of \Cref{fig:landscape}: between the manifolds of different objects and along the manifold of a single object. Evaluating the energy at a hypothesized $t_j$ requires only the action $\rho(t_j)$ and no image in that state, so the grid covers the full range of transformations that inference may visit at test time rather than the range seen during training. This is what allows the landscape to be shaped at held-out states. Because $\rho$ is smooth in $t$, the energy between grid points interpolates its values on the grid, and the descent of \Cref{eq:descent} can start anywhere. Each prototype is pulled towards the canonicalized embeddings $\rho(-\varphi)f_\theta(x)$ of its own class and pushed away from those of the other classes. The pull-down term alone would make $c_y$ the mean of the canonicalized embeddings of class $y$, which is the reference that the lower rungs of \Cref{sec:ladder} compute without labels.
+
+\paragraph{Training Objective.}
+The full objective is a weighted sum of the four losses,
+\begin{equation}
+  \mathcal{L} \;=\; \mathcal{L}_{\text{pred}} + \lambda_{\text{auto}}\,\mathcal{L}_{\text{auto}} + \lambda_{\text{trans}}\,\mathcal{L}_{\text{trans}} + \lambda_{\text{land}}\,\mathcal{L}_{\text{land}},
+  \label{eq:objective}
+\end{equation}
+computed on a minibatch of view pairs. The three square losses see the pair and the known change between its views; the landscape loss sees each view separately, together with its label and state. The parameters each loss updates are listed in \Cref{tab:signals}. The landscape loss never sees the decoder, and at test time the decoder is not used either, so the quantity that descent minimizes is exactly the quantity that \Cref{eq:land} has shaped. The square losses, in turn, make the minimum of that quantity meaningful: they guarantee that at the true explanation the energy is zero, and that the embedding the energy is computed on still contains the state of the object. \todo{weights $\lambda$ and grid resolution, once fixed in \Cref{sec:experiments}}
+
+
+\subsection{A Ladder of Supervision}
+\label{sec:ladder}
+
+The formulation of \Cref{sec:inference,sec:learning} assumed three kinds of knowledge: (i) the label and the state of each training image, which fix the true explanation $(t^\star,r^\star)$ and the candidate set $\mathcal{C}(x)$; (ii) the change $t^\star$ within a pair; and (iii) the generators $A_i$ and their number $n$. Rung~2 withholds (i) and (ii), and rung~3 also (iii) (\Cref{tab:rungs}). The energy, the losses and the inference stay the same. What changes is where their arguments come from.
+
+\begin{table}[!htb]
+  \centering
+  \footnotesize
+  \caption{\textbf{The ladder of supervision.} Rung~2 replaces supervision about the data by quantities inferred from streams. Rung~3 also learns the structure of change and adds translation, which does not commute. Grey entries are unchanged from the rung to their left.}
+  \label{tab:rungs}
+  \setlength{\tabcolsep}{5pt}
+  \renewcommand{\arraystretch}{1.15}
+  \newcommand{\same}[1]{\textcolor{black!50}{#1}}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.17\linewidth}
+                  >{\raggedright\arraybackslash}p{0.21\linewidth}
+                  >{\raggedright\arraybackslash}p{0.29\linewidth}
+                  >{\raggedright\arraybackslash}p{0.23\linewidth}}
+    \toprule
+    & \textbf{Rung 1} & \textbf{Rung 2} & \textbf{Rung 3} \\
+    \quad in one line & everything given; rotation only & no supervision about the data; streams; more kinds of change & no knowledge about the structure of change \\
+    \midrule
+    \multicolumn{4}{l}{\textsc{Supervision about the data}} \\[1pt]
+    \cmidrule(r){1-1}\cmidrule(lr){2-4}
+    \quad object label $y$          & given            & stream index, softened by the model's own posterior, \Cref{eq:soft-target} & \same{as rung 2} \\
+    \quad absolute state $\varphi$  & given            & chained steps, centred on the mode of the stream & chained as a product $R_k$, centred on the mode \\
+    \quad relative change $t^\star$ & given            & inferred per neighbouring pair, \Cref{eq:step} & inferred per pair, sparse \\
+    \quad views paired by           & one image, two sampled states & adjacent frames of a stream; distant frames through the chain & \same{as rung 2} \\
+    \addlinespace[8pt]
+    \multicolumn{4}{l}{\textsc{Knowledge about the structure of change}} \\[1pt]
+    \cmidrule(r){1-1}\cmidrule(lr){2-4}
+    \quad generators                & fixed            & \same{fixed}          & dictionary $\{A_i\}$ learned, unit norm \\
+    \quad kinds of change           & rotation, $n=1$  & rotation, zoom, brightness, $n=3$; commuting & $+$\,translation, non-commuting; $n$ unknown, discovered \\
+    \addlinespace[8pt]
+    \multicolumn{4}{l}{\textsc{Training}} \\[1pt]
+    \cmidrule(r){1-1}\cmidrule(lr){2-4}
+    \quad reference $r$             & prototype $c_y$  & stream mean $\bar z_s$ & \same{as rung 2} \\
+    \quad target $q$ in $\mathcal{L}_{\text{land}}$ & one-hot at $(-\varphi,c_y)$ & own stream, blended with the model's posterior & \same{as rung 2} \\
+    \quad competitors               & $(t_j,c_{y'})$ grid & $(t_j,\bar z_{s'})$ grid & $(t,\bar z_{s'})$, $t$ sampled \\
+    \addlinespace[8pt]
+    \multicolumn{4}{l}{\textsc{What must emerge}} \\[1pt]
+    \cmidrule(r){1-1}\cmidrule(lr){2-4}
+    & equivariance; extrapolation to held-out states & the canonical view, from the distribution of states; classes, as streams that assimilate & the change itself; the vocabulary of changes and its size; composition of changes that do not commute \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Rung 1: Everything Given.}
+A training pair is one image under two sampled states, so the change $t^\star$ is exact, and each view carries its label $y$ and its state $\varphi$. The action is a fixed rotation generator, $n=1$, the reference of class $y$ is a learned prototype $c_y\in\R^D$, and the target of \Cref{eq:land} is one-hot at $(-\varphi,c_y)$. This rung tests whether the square commutes and the landscape extrapolates to held-out states.
+
+\paragraph{Rung 2: Streams Instead of Labels.}
+Each stream $x_0,\dots,x_K$ shows one object under rotation, zoom and brightness, which commute, so $\rho(s)\rho(t)=\rho(s+t)$ for the fixed generators. We demand only that neighbouring frames differ by a small change and that the most frequent state is the canonical one. The change between neighbours is inferred by the descent of \Cref{eq:descent} from $t=0$, applied to a pair of encodings,
+\begin{equation}
+  \hat t_k \;=\; \arg\min_t\,\big\lVert \rho(t)\,z_{k-1} - z_k \big\rVert^2 ,
+  \label{eq:step}
+\end{equation}
+where the small step keeps the search in the right minimum. Chaining gives $T_k=\sum_{i\le k}\hat t_i$, and centring on the mode $\bar T$ of the stream gives the state $\varphi_k=T_k-\bar T$ and $t^\star_k=-\varphi_k$. Distant pairs with $t=T_m-T_k$ join the square losses, which trains the square at large changes and exposes drift in the chain as transport error. The label is replaced by the stream, whose reference is the mean canonicalized encoding $\bar z_s=\operatorname{mean}_k\rho(-\varphi_k)z_k$, a moving average without gradient. Streams of one class should come to share a landscape, so the target of \Cref{eq:land} is soft. For a frame $x$ of stream $s$,
+\begin{equation}
+  q(t_j,\bar z_{s'}\mid x) \;=\; \Big[(1-\alpha)\,\mathbb{1}[s'=s] \;+\; \alpha\,\tilde p(s'\mid x)\Big]\;\mathbb{1}\big[t_j=t^\star_{s'}(x)\big],
+  \label{eq:soft-target}
+\end{equation}
+where $t^\star_{s'}(x)=\arg\min_j\Egy(x,t_j,\bar z_{s'})$, $\tilde p(s'\mid x)\propto\exp\big(-\tilde\beta\,\Egy(x,t^\star_{s'}(x),\bar z_{s'})\big)$ is the model's own posterior at a sharper $\tilde\beta>\beta$, and $\alpha$ ramps from $0$ to $1$. Since the gradient of \Cref{eq:land} is $\beta\,(p-q)$, a reference that explains a frame as well as its own stream is no longer pushed away, and the own-stream term prevents collapse into a single reference.
+
+A training step first computes steps, states, references and target with the weights frozen, then takes a gradient step on $\theta$, $\psi$ and $\beta$ with these frozen. This is exact for the transport loss, which is the objective of \Cref{eq:step} at its minimizer, and a stop-gradient for the other losses, which treat inferred quantities as rung~1 treats given ones. On a fresh network $\hat t=0$ is a serviceable start, and the landscape loss is weighted in once the transport loss has dropped. \todo{ramps of $\alpha$ and $\lambda_{\text{land}}$, value of $\tilde\beta$}
+
+\paragraph{Rung 3: Learning the Dictionary.}
+Rung~3 learns $n$ generators $A_i\in\R^{D\times D}$, with $n$ larger than the number of kinds of change present, and adds translation, which commutes with neither rotation nor zoom. Four parts of the trainer change. \emph{Bookkeeping:} the chain becomes a product $R_k=\rho(\hat t_k)R_{k-1}$, pairs are related by $R_mR_k^{-1}$, frames are canonicalized by $R_cR_k^{-1}$ with $c$ the frame at the mode, and the square losses take these matrices in place of $\rho(t)$. Coordinates for the mode and the landscape target come from projecting $\log R$ onto the span of the $A_i$, whose residual measures how far the dictionary is from closing under commutators. \emph{Vocabulary:} unit Frobenius norm fixes the scale $t$ could trade against $A_i$, and an $\ell_1$ penalty $\lambda_{\text{sp}}\lVert t\rVert_1$ in \Cref{eq:step} leaves generators unused when others suffice; those still in use give the discovered $n$. The gradient of $\rho(t)$ with respect to $A_i$ is proportional to $t_i$, so a penalty active while all steps are near zero would freeze the dictionary, and $\lambda_{\text{sp}}$ ramps in after the transport loss has dropped. \emph{Candidates:} a grid over $n$ coefficients grows exponentially, so $\mathcal{C}(x)$ holds the target and sampled transformations. \emph{Identifiability:} only sharing and sparsity constrain the $A_i$, so their alignment with the true kinds of change is a result, not an assumption. \todo{$n$, $\lambda_{\text{sp}}$ and its ramp, number of sampled candidates}
+
+\paragraph{Datasets.}
+Rung~1 uses rotated MNIST \citep{lecun1998gradient}, padded to $32\times32$, with training states from $[-60^\circ,60^\circ]$ and test states from the full circle, split into interpolation and extrapolation, and Fashion-MNIST \citep{xiao2017fashion} as a harder second dataset. Rungs~2 and~3 use small-step random walks over the same images whose states peak at upright. Since the mode defines the canonical view, a skewed variant tests whether the resulting rotated reference still assimilates with the upright streams of its class. COIL-100 \citep{nene1996coil}, 100 objects on a turntable at $5^\circ$ steps, provides natural streams.

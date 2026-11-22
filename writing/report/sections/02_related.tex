@@ -1,18 +1,16 @@
-\section{Related Work}
+\section{Background and Related Work}
 \label{sec:related}
 
-\paragraph{Energy-based models.}
-EBMs assign a scalar energy $\Egy(x)$ to inputs and define a density
-$p_\theta(x) \propto \exp(-\Egy(x))$; training typically uses contrastive
-divergence with MCMC (e.g., Langevin) negatives \citep{lecun2006tutorial,
-du2019implicit}. \todo{position vs. JEM and modern EBM training}.
+\begin{itemize}
+  \item Energy-based models
+  \item Transformation as an explicit variable
+  \item Mental rotation
+  \item Adversarial perturbation as a probe
+  \item Psychophysical laws of generalization
+\end{itemize}
 
-\paragraph{Robustness and adversarial perturbation.}
-Small perturbations flip classifier decisions \citep{szegedy2014intriguing,
-goodfellow2015explaining}; adversarial training improves robustness and yields
-features that are more perceptually meaningful \citep{madry2018towards,
-ilyas2019features}. \todo{connect: EBMs and robustness}.
-
-\paragraph{Generalization under distribution shift.}
-\todo{cite shift benchmarks (e.g., corrupted/rotated variants) and the
-human-vs-model generalization gap literature}.
+% Energy-based models. citations to restore: lecun2006tutorial, du2019implicit, du2021improved, du2022irem, gladstone2025ebt
+% Transformation as an explicit variable. citations to restore: memisevic2007unsupervised, memisevic2010factored, memisevic2013relate, sigaud2015gated, hinton2011transforming, cohen2016group, perin2025symmetries
+% Mental rotation. citations to restore: shepard1971mental, cooper1973chronometric, georgopoulos1989mental, zacks2008neuroimaging, ding2014mental, khazoum2025mental, tuggener2025amr, aubret2026reassessing
+% Adversarial perturbation as a probe. citations to restore: szegedy2014intriguing, goodfellow2015explaining, madry2018towards, ilyas2019features, madan2025cmasearch
+% Psychophysical laws of generalization. citations to restore: shepard1987universal, peterson2018evaluating
