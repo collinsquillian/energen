@@ -23,14 +23,15 @@ energen/
 │   └── intention/    # project intention statement
 ├── ebm/              # the library (currently just config + utils scaffolding)
 ├── configs/          # one YAML per experiment (fully describes a run)
-├── scripts/          # run.py (setup entry), slurm_job.sh (L4 cluster)
+├── pyproject.toml    # uv workspace member: dependencies + the `energen` command
+├── scripts/          # slurm_job.sh (L4 cluster)
 ├── experiments/      # run outputs: checkpoints, logs (gitignored)
 └── results/          # tables/ + figures/ that feed the report (gitignored)
 ```
 
 > **Status:** scaffolding only. The experiment internals (data, model,
 > sampling, training, eval) are intentionally not written yet — they'll be added
-> once the technical roadmap is defined. `run.py` currently just sets up a run
+> once the technical roadmap is defined. `energen run` currently just sets up a run
 > (config, seed, device, run dir).
 
 ## Setup (once)
@@ -45,9 +46,19 @@ uv sync
 Run everything from **inside `energen/`**:
 
 ```bash
+# download the dataset a config names (once; on the cluster, from the login node)
+uv run energen data --config configs/rung1_mnist.yaml
 # sets up a run on the auto-detected device (Apple Silicon MPS locally)
-python scripts/run.py --config configs/base.yaml --name smoke
+uv run energen run --config configs/base.yaml --name smoke
+# tests (synthetic images, no download needed)
+uv run pytest
 ```
+
+`energen` is a uv workspace member of the course project two directories up, so
+these share its lockfile and environment. Run `uv sync` only from that root:
+from inside `energen/` it would strip the environment down to energen's own
+dependencies. With the environment activated, `energen ...` and `pytest` also
+work without `uv run`.
 
 On the cluster (dozens of single-GPU L4 nodes), once experiments exist:
 
@@ -73,6 +84,6 @@ commented out at the bottom of `main.tex`.
 ## Intended loop (once experiments are defined)
 
 1. Add an experiment idea as a `configs/*.yaml` (+ code in `ebm/`).
-2. `python scripts/run.py --config configs/<x>.yaml`.
+2. `uv run energen run --config configs/<x>.yaml`.
 3. Collect outputs from `experiments/` into `results/` and `docs/report/figures/`.
 4. Write up findings in `docs/report/sections/05_results.tex`; `latexmk -pdf`.

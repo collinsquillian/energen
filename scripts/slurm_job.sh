@@ -8,7 +8,7 @@
 #SBATCH --job-name=energen
 #SBATCH --gres=gpu:l4:1
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=32G
+#SBATCH --mem=28G
 #SBATCH --time=08:00:00
 #SBATCH --output=experiments/slurm-%j.out
 
@@ -20,4 +20,4 @@ CONFIG="${1:?usage: sbatch slurm_job.sh <config.yaml>}"
 source phys-240/bin/activate 2>/dev/null || source ../phys-240/bin/activate
 
 echo "node=$(hostname) gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
-python scripts/run.py --config "$CONFIG" --device cuda
+energen run --config "$CONFIG" --device cuda
