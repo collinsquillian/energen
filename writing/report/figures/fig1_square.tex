@@ -17,6 +17,6 @@
     \caption{The same model as an architecture.}
     \label{fig:square-b}
   \end{subfigure}
-  \caption{Whatever change $t^\star$ the object experiences between two views $x$ and $x'$, its change between encodings $z$ and $z'$ follows a linear matrix operation which is shared by all objects. Colours mark the encoder (blue), the decoder (orange), the action (violet) and the losses (red). $\mathcal{L}_{\text{auto}}$ compares the decoded $z$ with $x$, $\mathcal{L}_{\text{trans}}$ the transformed embedding $\rho(t)z$ with $z'$, and $\mathcal{L}_{\text{pred}}$ the decoded transported embedding $\hat x'=g_\psi(\rho(t)z)$ with $x'$.}
+  \caption{Whatever change $t_{ab}$ the object experiences between two views $x_a$ and $x_b$, its change between encodings $z_a$ and $z_b$ follows a linear matrix operation which is shared by all objects. Colours mark the encoder (blue), the decoder (orange), the action (violet) and the losses (red). $\mathcal{L}_{\text{auto}}$ compares the decoded $z_a$ with $x_a$, $\mathcal{L}_{\text{trans}}$ the transformed embedding $\rho(t)z_a$ with $z_b$, and $\mathcal{L}_{\text{pred}}$ the decoded transported embedding $\hat x_b=g_\psi(\rho(t)z_a)$ with $x_b$.}
   \label{fig:square}
 \end{figure}

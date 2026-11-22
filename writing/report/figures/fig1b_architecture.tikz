@@ -3,10 +3,10 @@
   % views
   \pic at (0,1.1)  {image=15};
   \pic at (0,-1.1) {image=-45};
-  \node[above=0pt] at (0,1.43)  {\footnotesize $x$};
-  \node[below=0pt] at (0,-1.43) {\footnotesize $x'$};
+  \node[above=0pt] at (0,1.43)  {\footnotesize $x_a$};
+  \node[below=0pt] at (0,-1.43) {\footnotesize $x_b$};
   \draw[world] (0,0.75) -- (0,-0.75)
-    node[midway, left=0pt, lbl, align=right] {changes\\by $t^\star$};
+    node[midway, left=0pt, lbl, align=right] {changes\\by $t_{ab}$};
   % shared encoder
   \node[enc] (e1) at (0.95,1.1)  {$f_\theta$};
   \node[enc] (e2) at (0.95,-1.1) {$f_\theta$};
@@ -15,7 +15,7 @@
   \node[lbl, below=1pt] at (e2.south) {shared};
   % codes and action
   \pic at (1.75,1.1) {zvec=teal};
-  \node[above=0pt] at (1.75,1.5) {\footnotesize $z$};
+  \node[above=0pt] at (1.75,1.5) {\footnotesize $z_a$};
   \draw[flow] (e1) -- (1.64,1.1);
   \begin{scope}[shift={(2.7,1.1)}]
     \draw[fill=white, actcol, line width=0.5pt] (-0.33,-0.33) rectangle (0.33,0.33);
@@ -25,20 +25,20 @@
   \node[above=0pt, text=violet!70!black] at (2.7,1.43) {\footnotesize $\rho(t)$};
   \draw[flow] (1.86,1.1) -- (2.35,1.1);
   \pic at (3.65,1.1) {zvec=violet};
-  \node[above=0pt] at (3.65,1.5) {\footnotesize $\rho(t)z$};
+  \node[above=0pt] at (3.65,1.5) {\footnotesize $\rho(t)z_a$};
   \draw[flow] (3.05,1.1) -- (3.54,1.1);
   \pic at (3.65,-1.1) {zvec=teal};
-  \node[below=0pt] at (3.65,-1.5) {\footnotesize $z'$};
+  \node[below=0pt] at (3.65,-1.5) {\footnotesize $z_b$};
   \draw[flow] (e2) -- (3.54,-1.1);
   % decoder and prediction
   \node[dec] (d1) at (4.5,1.1) {$g_\psi$};
   \draw[flow] (3.76,1.1) -- (d1);
   \pic at (5.4,1.1) {image=-45};
-  \node[above=0pt] at (5.4,1.43) {\footnotesize $\hat x'$};
+  \node[above=0pt] at (5.4,1.43) {\footnotesize $\hat x_b$};
   \draw[flow] (d1) -- (5.04,1.1);
-  % repeated copy of x', shown only as the target of L_pred, hence faded
+  % repeated copy of x_b, shown only as the target of L_pred, hence faded
   \pic[opacity=0.4] at (5.4,-1.1) {image=-45};
-  \node[below=0pt] at (5.4,-1.43) {\footnotesize $x'$};
+  \node[below=0pt] at (5.4,-1.43) {\footnotesize $x_b$};
   % autoencoding branch
   \node[dec, shape border rotate=270] (d0) at (1.75,0) {$g_\psi$};
   \draw[flow] (1.75,0.7) -- (d0);

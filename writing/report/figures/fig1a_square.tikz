@@ -2,11 +2,11 @@
 \begin{tikzpicture}[sq, font=\footnotesize, line width=0.8pt, bezier bounding box,
     lbl/.style={font=\footnotesize, text=black!65},
     loss/.style={draw=red!60!black, fill=red!10, rounded corners=2pt, inner sep=2.5pt, line width=0.6pt, font=\footnotesize}]
-  \node (x)  at (0,2.4) {\normalsize $x$};
-  \node (xp) at (3.3,2.4) {\normalsize $x'$};
-  \node (z)  at (0,0) {\normalsize $z$};
-  \node (zp) at (3.3,0) {\normalsize $\rho(t)z \approx z'$};
-  \draw[world, line width=0.8pt] (x) -- (xp) node[midway, above, lbl] {pixel-level transform $t^\star$};
+  \node (x)  at (0,2.4) {\normalsize $x_a$};
+  \node (xp) at (3.3,2.4) {\normalsize $x_b$};
+  \node (z)  at (0,0) {\normalsize $z_a$};
+  \node (zp) at (3.3,0) {\normalsize $\rho(t)z_a \approx z_b$};
+  \draw[world, line width=0.8pt] (x) -- (xp) node[midway, above, lbl] {pixel-level transform $t_{ab}$};
   \draw[flow, enccol, line width=0.8pt] (x) -- (z) node[midway, right, text=blue!55!black] {\small $f_\theta$};
   \draw[flow, enccol, line width=0.8pt] (xp) -- (3.3,0.25) node[midway, left, text=blue!55!black] {\small $f_\theta$};
   \draw[flow, actcol, line width=0.8pt] (z) -- (zp.west) node[midway, above, text=violet!70!black] {\small $\rho(t)$}
