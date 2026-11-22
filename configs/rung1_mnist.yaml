@@ -1,0 +1,27 @@
+# Rung 1 on rotated MNIST: labels, states and the change between views are given;
+# rotation only. See "A Ladder of Supervision" in writing/report/sections/03_method.tex.
+name: rung1_mnist
+seed: 0
+
+data:
+  dataset: mnist              # mnist | fashion_mnist
+  root: ./data
+  canvas: 32                  # 28x28 zero-padded to 32x32
+  mask: circular              # circular | none; the same disc on every view
+  val_size: 5000              # stratified hold-out from the official 60k train set
+  split_seed: 0               # separate from `seed`: all runs share one split
+  batch_size: 128
+
+  # States per kind of change, in degrees. `range` is a union of intervals;
+  # `step` keeps the multiples of step inside it (null = continuous, train only).
+  # An eval state is "seen" if trained on, "interp" if inside the training range
+  # but not trained on, "extrap" if outside. With equal steps nothing is "interp".
+  train_states:
+    rotation: {range: [[-60, 60]], step: 10}
+  eval_states:
+    rotation: {range: [[-180, 180]], step: 5}
+  eval_images: 2000           # images per probe, stratified; null = all
+  eval_batch_size: 512
+
+out_dir: ./experiments
+device: auto                  # auto | mps | cuda | cpu

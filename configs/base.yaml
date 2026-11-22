@@ -1,10 +1,12 @@
 # Minimal run config. Add experiment-specific knobs as the roadmap is defined.
+# Every data field and its default is listed in configs/rung1_mnist.yaml.
 name: base
 seed: 0
 
-dataset: mnist
-data_root: ./data
-batch_size: 128
+data:
+  dataset: mnist
+  root: ./data
+  batch_size: 128
 
 out_dir: ./experiments
 device: auto        # auto | mps | cuda | cpu

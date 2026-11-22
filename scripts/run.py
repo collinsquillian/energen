@@ -36,7 +36,7 @@ def main():
     utils.seed_everything(cfg.seed)
     device = utils.pick_device(cfg.device)
     log = utils.get_logger(cfg.run_dir)
-    log.info(f"run='{cfg.name}' dataset={cfg.dataset} device={device}")
+    log.info(f"run='{cfg.name}' dataset={cfg.data.dataset} device={device}")
 
     # TODO: build data/model, train, evaluate — once the roadmap is defined.
     log.info("setup complete; no experiment defined yet")

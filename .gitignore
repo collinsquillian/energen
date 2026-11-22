@@ -1,6 +1,6 @@
 # experiment outputs and data
-experiments/
-data/
+/experiments/
+/data/
 results/figures/*.pdf
 results/tables/*.tex
 

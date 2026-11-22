@@ -29,6 +29,16 @@ def seed_everything(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+def generator(*key: int) -> torch.Generator:
+    """CPU generator that is a pure function of `key`, e.g. (seed, stream, step).
+
+    Drawing on the CPU keeps the numbers identical on MPS and CUDA, and keying by
+    step means a resumed run needs no generator state from the checkpoint.
+    """
+    seed = int(np.random.SeedSequence(key).generate_state(1, dtype=np.uint64)[0] >> 1)
+    return torch.Generator().manual_seed(seed)
+
+
 def get_logger(run_dir: Path) -> logging.Logger:
     run_dir.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger(str(run_dir))
