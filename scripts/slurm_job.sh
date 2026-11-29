@@ -1,23 +1,27 @@
 #!/bin/bash
-# Submit one config to a single L4 node on the cluster:
-#   sbatch scripts/slurm_job.sh configs/cifar_robust.yaml
-# Sweep several:
-#   for c in configs/*.yaml; do sbatch scripts/slurm_job.sh "$c"; done
+# Train one seed of one config on a single GPU node, from inside energen/:
+#   mkdir -p experiments                # once: Slurm does not create the log folder
+#   sbatch scripts/slurm_job.sh configs/linear_supervised.yaml        # seed from the config
+#   sbatch scripts/slurm_job.sh configs/annealed_supervised.yaml 1    # another seed
+# A resubmitted job resumes its run from the last checkpoint (the linear model writes
+# one every epoch, the annealed model every `annealed.checkpoint_every` steps).
+# scripts/submit_paper.sh submits every run of the paper.
+# A longer run: sbatch --time=3-00:00:00 scripts/slurm_job.sh <config> (a list of runs asks for it with TIME).
 #
-# Adjust partition/account/module lines to match your cluster.
+# Expects a clone of this repo with `uv sync` run in it and the dataset
+# downloaded (`uv run energen data --config ...`).
 #SBATCH --job-name=energen
-#SBATCH --gres=gpu:l4:1
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=28G
 #SBATCH --time=08:00:00
 #SBATCH --output=experiments/slurm-%j.out
 
 set -euo pipefail
-CONFIG="${1:?usage: sbatch slurm_job.sh <config.yaml>}"
+CONFIG="${1:?usage: sbatch slurm_job.sh <config.yaml> [seed]}"
 
-# --- environment (edit for your cluster) ---
-# module load cuda/12.4
-source phys-240/bin/activate 2>/dev/null || source ../phys-240/bin/activate
+export PATH="$HOME/.local/bin:$PATH"    # uv
 
 echo "node=$(hostname) gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
-energen run --config "$CONFIG" --device cuda
+uv run energen train --config "$CONFIG" --device cuda ${2:+--seed "$2"}
