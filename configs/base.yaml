@@ -1,5 +1,5 @@
 # Minimal run config. Add experiment-specific knobs as the roadmap is defined.
-# Every data field and its default is listed in configs/rung1_mnist.yaml.
+# Every data field and its default is listed in configs/linear_supervised.yaml.
 name: base
 seed: 0
 

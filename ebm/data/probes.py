@@ -15,7 +15,7 @@ import torch
 from ..utils import generator
 from .sources import BaseImages, stratified_sample
 from .states import StateSet
-from .transforms import Transformation, render
+from .transforms import Renderer
 
 
 @dataclass
@@ -25,18 +25,19 @@ class ViewBatch:
     y: torch.Tensor                   # [B] label
     idx: torch.Tensor                 # [B] index into the base images
     tag: torch.Tensor                 # [B] SEEN / INTERP / EXTRAP
+    state: torch.Tensor               # [B] index into the probe's grid of states
 
 
 class Probe:
     """A fixed set of images, each rendered at the product of the eval grids."""
 
-    def __init__(self, images: BaseImages, kinds: list[Transformation],
+    def __init__(self, images: BaseImages, renderer: Renderer,
                  eval_sets: list[StateSet], train_sets: list[StateSet], batch_size: int,
-                 mask: torch.Tensor | None = None, max_images: int | None = None,
-                 seed: int = 0):
+                 max_images: int | None = None, seed: int = 0):
         if any(s.points is None for s in eval_sets):
             raise ValueError("eval states need a step: a probe is a fixed grid")
-        self.images, self.kinds, self.batch_size, self.mask = images, kinds, batch_size, mask
+        self.images, self.renderer, self.batch_size = images, renderer, batch_size
+        kinds = renderer.kinds
         device = images.x.device
         if max_images is None or max_images >= len(images):
             self.idx = torch.arange(len(images), device=device)
@@ -59,5 +60,5 @@ class Probe:
             k = torch.arange(start, min(start + self.batch_size, len(self)), device=self.idx.device)
             idx, s = self.idx[k // G], k % G
             phi = self.states[s]
-            yield ViewBatch(render(self.images.x[idx], phi, self.kinds, self.mask),
-                            phi, self.images.y[idx], idx, self.tags[s])
+            yield ViewBatch(self.renderer(self.images.x[idx], phi),
+                            phi, self.images.y[idx], idx, self.tags[s], s)

@@ -1,96 +1,112 @@
 """The `energen` command. Run it from inside energen/, where configs/ and data/ live.
 
-    uv run energen data --config configs/rung1_mnist.yaml    download + sanity figure
-    uv run energen run  --config configs/rung1_mnist.yaml    set up a run
-
-`run` only sets up the run so far (config, seed, device, run dir, data); the
-model and the train/eval logic are not written yet.
+    uv run energen data   --config configs/linear_supervised.yaml    download + sanity figure
+    uv run energen train  --config configs/linear_supervised.yaml    train, validate, checkpoint
+    uv run energen eval   --run linear_supervised                    final numbers on the test split
+    uv run energen report --runs linear_supervised                   figures and tables
 """
 from __future__ import annotations
 
 import argparse
-import math
 from pathlib import Path
 
-from . import utils
+import yaml
+
 from .config import Config
-from .data import TAGS, Data, build_data, download, render
 
-TAG_COLORS = ("tab:green", "tab:orange", "tab:red")
-
-
-def figure(data: Data, path: Path, pairs: int = 8, strip: int = 24) -> None:
-    """Top: training pairs with their three transformations. Bottom: one val image over the eval grid."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    b = data.train.batch(0)
-    deg = lambda t: f"{round(math.degrees(t[0])) + 0:+d}°"    # + 0 turns -0 into 0
-    probe = data.probes["val"]
-    first = probe.images.x[probe.idx[:1]].expand(len(probe.states), -1, -1, -1)
-    views = render(first, probe.states, data.kinds, data.train.mask)
-    stride = max(1, len(probe.states) // strip)
-    cols = max(pairs, len(range(0, len(probe.states), stride)))
-
-    fig, axes = plt.subplots(3, cols, figsize=(1.2 * cols, 4.6))
-    for ax in axes.flat:
-        ax.axis("off")
-    for j in range(pairs):
-        axes[0, j].imshow(b.x_a[j, 0].cpu(), cmap="gray", vmin=0, vmax=1)
-        axes[0, j].set_title(f"$\\varphi_a$={deg(b.phi_a[j])}  $t_a$={deg(b.t_a[j])}", fontsize=6)
-        axes[1, j].imshow(b.x_b[j, 0].cpu(), cmap="gray", vmin=0, vmax=1)
-        axes[1, j].set_title(f"$\\varphi_b$={deg(b.phi_b[j])}  $t_b$={deg(b.t_b[j])}\n"
-                             f"$t_{{ab}}$={deg(b.t_ab[j])}", fontsize=6)
-    for j, s in enumerate(range(0, len(probe.states), stride)):
-        tag = probe.tags[s].item()
-        axes[2, j].imshow(views[s, 0].cpu(), cmap="gray", vmin=0, vmax=1)
-        axes[2, j].set_title(f"{probe.grid[s, 0]:+.0f}°\n{TAGS[tag]}", fontsize=6, color=TAG_COLORS[tag])
-    fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path)
+# torch and what is built on it are imported inside the commands that compute: `data`
+# must download on a login node, which often cannot load torch (little memory per user)
 
 
 def data(args: argparse.Namespace) -> None:
     """Download the dataset a config names and draw a sanity figure of its views.
 
-    Run once per dataset on a machine with internet (on the cluster: the login
-    node; the data root is on the shared filesystem).
+    Run once per dataset on a machine with internet. The download needs only the
+    standard library; where torch cannot be loaded, the check that follows is skipped.
     """
+    from .fetch import fetch
+
     cfg = Config.from_yaml(args.config)
-    download(cfg.data.dataset, cfg.data.root)
+    fetched = fetch(cfg.data.dataset, cfg.data.root)
+    print(f"{cfg.data.dataset} under {cfg.data.root}: {'downloaded' if fetched else 'already there'}")
+    try:
+        from .data import build_data
+    except (ImportError, OSError) as e:                       # a torch library that fails to load raises either
+        print(f"torch cannot be loaded here ({e}); the files are in place, the splits and the figure are skipped")
+        return
     built = build_data(cfg, "cpu")
     print(f"{cfg.data.dataset} under {cfg.data.root}: "
           + ", ".join(f"{s} {len(pr.images)}" for s, pr in built.probes.items()))
     for split, probe in built.probes.items():
         print(f"  {split} per class: {probe.images.y.bincount().tolist()}")
     if not args.no_figure:
-        path = Path("results/figures") / f"data_{cfg.data.dataset}.pdf"
-        figure(built, path)
-        print(f"figure: {path}")
+        from .results import plots
+        print(f"figure: {plots.data_views(built, Path('results/figures') / f'data_{cfg.data.dataset}.pdf')}")
 
 
-def run(args: argparse.Namespace) -> None:
+def train(args: argparse.Namespace) -> None:
+    """Train one seed of a config. An existing run of the same config is resumed."""
+    from . import utils
+    from .train import train as fit
+
     cfg = Config.from_yaml(args.config)
-    for k in ("name", "seed", "device"):
+    for k in ("name", "seed", "device", "out_dir"):
         v = getattr(args, k)
         if v is not None:
             setattr(cfg, k, v)
+    for item in args.set:                                                     # e.g. loss.land=10; the run keeps it in its config.yaml
+        name, _, value = item.partition("=")
+        cfg.set(name, yaml.safe_load(value))
+    if args.epochs is not None:
+        cfg.train.epochs = args.epochs
+    if args.images is not None:
+        cfg.data.eval_images = args.images
 
     utils.seed_everything(cfg.seed)
     device = utils.pick_device(cfg.device)
     log = utils.get_logger(cfg.run_dir)
-    log.info(f"run='{cfg.name}' dataset={cfg.data.dataset} device={device}")
+    log.info(f"run='{cfg.name}' family={cfg.family} seed={cfg.seed} dataset={cfg.data.dataset} device={device}")
+    fit(cfg, device, log)
 
-    built = build_data(cfg, device)
-    log.info(f"train: {len(built.train.images)} images, {built.train.steps_per_epoch} steps/epoch")
-    for split, probe in built.probes.items():
-        counts = probe.tags.bincount(minlength=len(TAGS)).tolist()
-        states = ", ".join(f"{n} {tag}" for tag, n in zip(TAGS, counts))
-        log.info(f"probe {split}: {len(probe.idx)} images x {len(probe.states)} states ({states})")
 
-    # TODO: build model, train, evaluate.
-    log.info("setup complete; no model defined yet")
+def evaluate(args: argparse.Namespace) -> None:
+    """Evaluate the selected checkpoint of every seed of a run on a held-out probe."""
+    from . import utils
+    from .data import build_data
+    from .eval import evaluate as probe_model
+    from .model import build_model
+    from .results import aggregate, find_runs
+    from .train import references
+
+    for run in find_runs(args.out_dir, [args.run]):
+        cfg = Config.from_yaml(run.config_path)
+        if args.references:
+            cfg.model.readout.references = args.references
+        if args.full:
+            cfg.data.eval_images = None
+        elif args.images is not None:
+            cfg.data.eval_images = args.images
+        device = utils.pick_device(args.device or cfg.device)
+        built = build_data(cfg, device)
+        model = build_model(cfg, int(built.train.images.y.max()) + 1).to(device)
+        step = utils.load_checkpoint(run.checkpoint(args.checkpoint), model)["step"]
+        model.eval()
+        records = probe_model(model, built.probes[args.split], cfg.model.descent, args.split, step,
+                              references(cfg, model, built))
+        run.write_eval(args.split + (f"_{args.references}" if args.references else ""), records)
+        acc = aggregate(records, ["readout", "tag"])
+        print(f"{run.path} ({args.checkpoint}.pt, step {step}) on {args.split}:")
+        print(acc[["readout", "tag", "n", "accuracy", "mean_steps"]].to_string(index=False))
+
+
+def report(args: argparse.Namespace) -> None:
+    """Remake every figure and table for the named runs from the records they wrote."""
+    from .results import find_runs, report as write
+
+    runs = find_runs(args.out_dir, args.runs)
+    split = args.split or ("test" if all(r.eval_path("test").exists() for r in runs) else "val")
+    for path in write(runs, split, args.results, args.paper):
+        print(path)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -102,12 +118,38 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--no-figure", action="store_true")
     d.set_defaults(func=data)
 
-    r = sub.add_parser("run", help="set up a run from a config (model and training not written yet)")
-    r.add_argument("--config", required=True)
-    r.add_argument("--name")
-    r.add_argument("--seed", type=int)
-    r.add_argument("--device")
-    r.set_defaults(func=run)
+    t = sub.add_parser("train", help="train one seed of a config; resumes an existing run of it")
+    t.add_argument("--config", required=True)
+    t.add_argument("--name")
+    t.add_argument("--seed", type=int)
+    t.add_argument("--device")
+    t.add_argument("--out-dir", help="keep the run under this folder instead of the config's out_dir (its group still applies)")
+    t.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE",
+                   help="set a field of the config by its dotted name, e.g. loss.land=10 (repeatable); for sweeps, with --name")
+    t.add_argument("--epochs", type=int, help="override train.epochs, e.g. to extend a finished run")
+    t.add_argument("--images", type=int, help="validation images instead of the config's, for a quick check")
+    t.set_defaults(func=train)
+
+    e = sub.add_parser("eval", help="evaluate a run's selected checkpoint on a held-out probe")
+    e.add_argument("--run", required=True, help="run name; every seed under it is evaluated")
+    e.add_argument("--split", default="test", choices=["test", "val", "train"])
+    e.add_argument("--checkpoint", default="best", choices=["best", "last"])
+    e.add_argument("--full", action="store_true", help="use every image of the split, not the config's eval_images")
+    e.add_argument("--images", type=int, help="images per probe or condition instead of the config's, for a quick check")
+    e.add_argument("--references", choices=["prototypes", "exemplars"],
+                   help="linear: compare views with these instead of the config's; records go to eval_<split>_<references>.csv")
+    e.add_argument("--device")
+    e.add_argument("--out-dir", default="./experiments")
+    e.set_defaults(func=evaluate)
+
+    r = sub.add_parser("report", help="remake figures and tables from the records of the named runs")
+    r.add_argument("--runs", nargs="+", required=True)
+    r.add_argument("--split", choices=["val", "test", "train"],
+                   help="default: test if every run has test records, else val")
+    r.add_argument("--out-dir", default="./experiments")
+    r.add_argument("--results", default="./results")
+    r.add_argument("--paper", help="also copy the output into this folder, e.g. writing/report")
+    r.set_defaults(func=report)
 
     args = p.parse_args(argv)
     args.func(args)

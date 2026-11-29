@@ -1,9 +1,9 @@
 """Device selection, seeding, logging, checkpointing."""
 from __future__ import annotations
 
-import json
 import logging
 import random
+import time
 from pathlib import Path
 
 import numpy as np
@@ -54,24 +54,55 @@ def get_logger(run_dir: Path) -> logging.Logger:
     return logger
 
 
-def save_checkpoint(path: Path, model, optim, step: int, cfg_dict: dict) -> None:
+def span(seconds: float) -> str:
+    """A length of time as its two largest units: 1d 03h, 14h 23m, 23m, 40s."""
+    s = int(round(seconds))
+    if s >= 86400:
+        return f"{s // 86400}d {s % 86400 // 3600:02d}h"
+    if s >= 3600:
+        return f"{s // 3600}h {s % 3600 // 60:02d}m"
+    return f"{s // 60}m" if s >= 60 else f"{s}s"
+
+
+class Pace:
+    """What a training has taken and has left, for the end of its log lines:
+
+        30218s  (0.34 s per step)  left 14h 22m
+
+    The rate is that of this job: a resumed run counts from the step it resumed at, and whatever
+    happens between the steps (the tests along the way, the checkpoints) is in it. What is left
+    is the steps of the training; what a run does after its last step is not counted. Only lengths of
+    time are printed, no time of day: the clock of a cluster node need not be set.
+    """
+
+    def __init__(self, step: int, total: int):
+        self.started, self.first, self.total = time.time(), step, total
+
+    def __call__(self, step: int) -> str:
+        spent = time.time() - self.started
+        each = spent / max(step - self.first, 1)
+        text = f"{spent:.0f}s  ({each:.2f} s per step)"
+        if step < self.total:
+            text += f"  left {span(each * (self.total - step))}"
+        return text
+
+
+def save_checkpoint(path: Path, model, optim, step: int, cfg_dict: dict, **extra) -> None:
+    """Written to a temporary file and renamed, so a killed job leaves the old checkpoint intact."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
     torch.save(
         {"model": model.state_dict(), "optim": optim.state_dict(),
-         "step": step, "config": cfg_dict},
-        path,
+         "step": step, "config": cfg_dict, **extra},
+        tmp,
     )
+    tmp.replace(path)
 
 
-def load_checkpoint(path: Path, model, optim=None):
+def load_checkpoint(path: Path, model, optim=None) -> dict:
+    """Restore model (and optimizer) in place; returns the whole checkpoint."""
     ckpt = torch.load(path, map_location="cpu")
     model.load_state_dict(ckpt["model"])
     if optim is not None and "optim" in ckpt:
         optim.load_state_dict(ckpt["optim"])
-    return ckpt.get("step", 0)
-
-
-def dump_metrics(run_dir: Path, metrics: dict) -> None:
-    run_dir.mkdir(parents=True, exist_ok=True)
-    with open(run_dir / "metrics.json", "w") as f:
-        json.dump(metrics, f, indent=2)
+    return ckpt

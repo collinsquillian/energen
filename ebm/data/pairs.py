@@ -8,7 +8,7 @@ import torch
 from ..utils import generator
 from .sources import BaseImages
 from .states import StateSet
-from .transforms import Transformation, render
+from .transforms import Renderer
 
 
 @dataclass
@@ -49,11 +49,10 @@ class PairSampler:
     states per image. To resume, call `batch` with the step from the checkpoint.
     """
 
-    def __init__(self, images: BaseImages, kinds: list[Transformation],
-                 state_sets: list[StateSet], batch_size: int, seed: int,
-                 mask: torch.Tensor | None = None):
-        self.images, self.kinds, self.state_sets = images, kinds, state_sets
-        self.batch_size, self.seed, self.mask = batch_size, seed, mask
+    def __init__(self, images: BaseImages, renderer: Renderer, state_sets: list[StateSet],
+                 batch_size: int, seed: int):
+        self.images, self.renderer, self.state_sets = images, renderer, state_sets
+        self.batch_size, self.seed = batch_size, seed
         self.steps_per_epoch = len(images) // batch_size
         if self.steps_per_epoch == 0:
             raise ValueError(f"batch_size {batch_size} exceeds the {len(images)} images")
@@ -61,7 +60,7 @@ class PairSampler:
 
     def _states(self, g: torch.Generator) -> torch.Tensor:
         cols = [s.sample(self.batch_size, g) * k.unit
-                for s, k in zip(self.state_sets, self.kinds)]
+                for s, k in zip(self.state_sets, self.renderer.kinds)]
         return torch.stack(cols, 1).float().to(self.images.x.device)
 
     def batch(self, step: int) -> PairBatch:
@@ -73,6 +72,5 @@ class PairSampler:
         g = generator(self.seed, 1, step)
         phi_a, phi_b = self._states(g), self._states(g)
         x = self.images.x[idx]
-        return PairBatch(render(x, phi_a, self.kinds, self.mask),
-                         render(x, phi_b, self.kinds, self.mask),
+        return PairBatch(self.renderer(x, phi_a), self.renderer(x, phi_b),
                          phi_a, phi_b, self.images.y[idx], idx)

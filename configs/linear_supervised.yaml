@@ -1,0 +1,81 @@
+# The linear latent model on rotated MNIST, supervised: the label and the state of every
+# view and the change between the two views of a pair are given. Report, Sections 3.1-3.2.
+# Its counterpart without labels, states and changes is configs/linear_less_supervised.yaml.
+family: linear
+name: linear_supervised
+seed: 0
+
+data:
+  dataset: mnist              # mnist | fashion_mnist | kmnist | cifar10
+  root: ./data
+  canvas: 32                  # 28x28 zero-padded to 32x32
+  mask: circular              # circular | none; the same disc on every view
+  # Every view, the unrotated one included, is drawn from the upright image smoothed by
+  # `smooth` pixels, each pixel the mean of samples x samples points. Plain resampling
+  # (samples: 1, smooth: 0) blurs only rotated views, and sharpness then gives the angle away.
+  samples: 2
+  smooth: 0.5
+  val_size: 5000              # stratified hold-out from the official 60k train set
+  split_seed: 0               # separate from `seed`: all runs share one split
+  batch_size: 128
+
+  # States per kind of change, in degrees. `range` is a union of intervals;
+  # `step` keeps the multiples of step inside it (null = continuous, train only).
+  # An eval state is "seen" if trained on, "interp" if inside the training range
+  # but not trained on, "extrap" if outside. With equal steps nothing is "interp".
+  train_states:
+    rotation: {range: [[-60, 60]], step: 10}
+  eval_states:
+    rotation: {range: [[-180, 180]], step: 5}
+  eval_images: 2000           # images per probe, stratified; null = all
+  eval_batch_size: 512
+
+model:
+  # z under the fixed rotation action: `invariant` dims stay in place, then
+  # `copies` 2-dim blocks per frequency k, each turning by k t.
+  latent:
+    invariant: 8
+    frequencies: [1, 2, 3, 4, 5, 6, 7, 8]
+    copies: 4                 # z has 8 + 2 * 4 * 8 = 72 dims
+    length: null              # every embedding scaled to this length; null = free
+  channels: [32, 64, 128]     # one stride-2 convolution each: 32 -> 16 -> 8 -> 4
+  # Candidate transformations t_j of the landscape loss. A training state phi has
+  # its target at -phi, so keep the training step a multiple of this step.
+  grid:
+    rotation: {range: [[-180, 180]], step: 10}
+  beta_init: 1.0              # inverse temperature; learned
+  descent:                    # test-time inference from t = 0, for every class
+    delta_max: {rotation: 10} # length of one step, degrees
+    max_steps: 100            # per level
+    tol: 1.0e-4               # a step must gain more than tol x the level's initial energy
+    halvings: 3               # a step that gains too little is halved; after 3 the level is settled
+    # The energy is first averaged over a cloud of transformations this wide, so only the
+    # slowly turning parts of the embedding count. The width shrinks by blur_decay per
+    # level; the last level is the energy itself. blur_levels: 0 is plain descent.
+    blur: {rotation: 90}      # degrees; at 90 only the frequency-1 blocks are left
+    blur_decay: 0.5
+    blur_levels: 5            # 90, 45, 22.5, 11.25, 5.6 degrees, then the energy itself
+  readout:
+    references: prototypes    # prototypes: the trained class prototypes | exemplars: labelled upright training images
+    exemplars: 1000           # how many, balanced over classes (exemplars only)
+
+loss:                         # weights of the objective; pred has weight 1; untuned
+  auto: 1.0
+  trans: 1.0
+  land: 1.0
+  change: given               # given | inferred: where the change between two views comes from
+  unit: null                  # typical size of a change, degrees (inferred only)
+
+train:
+  epochs: 30
+  lr: 1.0e-3                  # Adam
+  lr_ramp: 0                  # steps over which the learning rate rises from zero
+  log_every: 50               # steps between lines in metrics.jsonl
+  eval_every: 1               # epochs between validations; last.pt is written every epoch
+  # Readout whose in-range validation accuracy picks best.pt (descent | grid), or
+  # last: no selection. Out-of-range validation accuracy is logged and never selected on.
+  select_on: descent
+
+out_dir: ./experiments
+group: mnist/models          # the folder under out_dir the run is kept in
+device: auto                  # auto | mps | cuda | cpu
