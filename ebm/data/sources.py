@@ -1,5 +1,8 @@
 """Base images: download, load into memory, pad, split into train / val / test.
 
+Grey datasets (MNIST, FashionMNIST, KMNIST: 28x28, padded to the canvas) and colour ones
+(CIFAR-10: 32x32x3) are held alike, as uint8 [N, C, S, S]; `image_channels` says which C.
+
 The split is over base images, before any view is rendered, so every view of an
 image lives in exactly one split. `test` is the official test set; `val` is a
 stratified hold-out from the official train set and `train` is the rest.
@@ -13,16 +16,24 @@ import torch.nn.functional as F
 from torchvision import datasets
 
 from ..config import DataConfig
+from ..fetch import fetch
 from ..utils import generator
 
-SOURCES = {"mnist": datasets.MNIST, "fashion_mnist": datasets.FashionMNIST}
+SOURCES = {"mnist": datasets.MNIST, "fashion_mnist": datasets.FashionMNIST, "kmnist": datasets.KMNIST,
+           "cifar10": datasets.CIFAR10}
+COLOUR = {"cifar10"}
+
+
+def image_channels(dataset: str) -> int:
+    """Channels of a dataset's images: 3 for colour, 1 for grey."""
+    return 3 if dataset in COLOUR else 1
 SPLITS = ("train", "val", "test")
 
 
 @dataclass
 class BaseImages:
     """Upright images of one split, held on the device."""
-    x: torch.Tensor                   # uint8 [N, 1, S, S]
+    x: torch.Tensor                   # uint8 [N, C, S, S]
     y: torch.Tensor                   # int64 [N]
 
     def __len__(self) -> int:
@@ -31,8 +42,7 @@ class BaseImages:
 
 def download(name: str, root: str) -> None:
     """Fetch both official splits. Run once, on a machine with internet."""
-    for train in (True, False):
-        SOURCES[name](root, train=train, download=True)
+    fetch(name, root)
 
 
 def stratified_sample(y: torch.Tensor, n: int, g: torch.Generator) -> torch.Tensor:
@@ -50,12 +60,15 @@ def stratified_sample(y: torch.Tensor, n: int, g: torch.Generator) -> torch.Tens
 
 
 def _official(cfg: DataConfig, train: bool) -> tuple[torch.Tensor, torch.Tensor]:
+    """uint8 images [N, H, W] (grey) or [N, C, H, W] (colour) and int64 labels [N] of an official split."""
     try:
         ds = SOURCES[cfg.dataset](cfg.root, train=train, download=False)
     except RuntimeError as e:
         raise RuntimeError(
             f"{cfg.dataset} not found under {cfg.root}; run `uv run energen data --config ...` first"
         ) from e
+    if cfg.dataset in COLOUR:                                     # numpy [N, H, W, C] and a list
+        return torch.from_numpy(ds.data).permute(0, 3, 1, 2).contiguous(), torch.tensor(ds.targets)
     return ds.data, ds.targets
 
 
@@ -63,6 +76,8 @@ def load_images(cfg: DataConfig, split: str, device: torch.device | str = "cpu")
     if split not in SPLITS:
         raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
     x, y = _official(cfg, train=split != "test")
+    if x.dim() == 3:                                              # grey: one channel
+        x = x.unsqueeze(1)
     if split != "test":
         val = stratified_sample(y, cfg.val_size, generator(cfg.split_seed, 0))
         keep = torch.zeros(len(y), dtype=torch.bool)
@@ -73,5 +88,5 @@ def load_images(cfg: DataConfig, split: str, device: torch.device | str = "cpu")
     pad, odd = divmod(cfg.canvas - x.shape[-1], 2)
     if pad < 0 or odd:
         raise ValueError(f"canvas {cfg.canvas} must exceed {x.shape[-1]} by an even number")
-    x = F.pad(x, (pad, pad, pad, pad)).unsqueeze(1)
+    x = F.pad(x, (pad, pad, pad, pad))
     return BaseImages(x.to(device), y.to(device))

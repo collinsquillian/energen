@@ -7,6 +7,7 @@ in configs.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import torch
 import torch.nn.functional as F
@@ -50,22 +51,58 @@ def disc_mask(size: int, device: torch.device | str = "cpu") -> torch.Tensor:
     return ((ax[:, None] ** 2 + ax[None, :] ** 2).sqrt() <= size / 2).float()[None, None]
 
 
+def gaussian_smooth(x: torch.Tensor, sigma: float) -> torch.Tensor:
+    """x [B, C, S, S] smoothed by an isotropic Gaussian of standard deviation sigma pixels, each channel alike."""
+    radius = math.ceil(3 * sigma)
+    a = torch.arange(-radius, radius + 1, device=x.device, dtype=x.dtype)
+    kernel = torch.exp(-0.5 * (a / sigma) ** 2)
+    kernel = kernel / kernel.sum()
+    shape = x.shape
+    x = x.reshape(-1, 1, *shape[-2:])                             # every channel on its own
+    x = F.conv2d(F.pad(x, (radius, radius, 0, 0)), kernel[None, None, None, :])
+    return F.conv2d(F.pad(x, (0, 0, radius, radius)), kernel[None, None, :, None]).reshape(shape)
+
+
 def render(x: torch.Tensor, states: torch.Tensor, kinds: list[Transformation],
-           mask: torch.Tensor | None = None) -> torch.Tensor:
-    """Upright uint8 images [B, 1, S, S] at states [B, n] -> float views in [0, 1].
+           mask: torch.Tensor | None = None, samples: int = 1, smooth: float = 0.0) -> torch.Tensor:
+    """Upright uint8 images [B, C, S, S] at states [B, n] -> float views in [0, 1].
 
     Always render from the upright original: rotating a view that was already
     rotated resamples twice and is not the same image.
+
+    With the defaults a view is one bilinear sample per pixel. That blurs a
+    rotated view and leaves the unrotated one exact, so sharpness gives the
+    angle away. `smooth` first smooths the upright image by a Gaussian of that
+    many pixels, and `samples` makes every pixel the mean of samples x samples
+    points; with an even number none of them falls on a pixel centre, so the
+    unrotated view is resampled like every other.
     """
     x = x.float() / 255
+    if smooth > 0:
+        x = gaussian_smooth(x, smooth)
     theta = None
     for i, kind in enumerate(kinds):
         a = kind.affine(states[:, i])
         if a is not None:
             theta = a if theta is None else theta @ a
     if theta is not None:
-        grid = F.affine_grid(theta[:, :2], list(x.shape), align_corners=False)
+        fine = [x.shape[0], x.shape[1], samples * x.shape[2], samples * x.shape[3]]
+        grid = F.affine_grid(theta[:, :2], fine, align_corners=False)
         x = F.grid_sample(x, grid, mode="bilinear", padding_mode="zeros", align_corners=False)
+        if samples > 1:
+            x = F.avg_pool2d(x, samples)
     for i, kind in enumerate(kinds):
         x = kind.pixels(x, states[:, i])
     return x if mask is None else x * mask
+
+
+@dataclass
+class Renderer:
+    """How upright images become views: the same for training pairs and for probes."""
+    kinds: list[Transformation]
+    mask: torch.Tensor | None = None
+    samples: int = 1
+    smooth: float = 0.0
+
+    def __call__(self, x: torch.Tensor, states: torch.Tensor) -> torch.Tensor:
+        return render(x, states, self.kinds, self.mask, self.samples, self.smooth)

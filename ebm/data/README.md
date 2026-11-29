@@ -1,7 +1,7 @@
 # ebm.data
 
-Base images, kinds of change, training pairs and evaluation probes for rung 1
-(rotated MNIST / Fashion-MNIST). Module overview is in `__init__.py`.
+Base images, kinds of change, training pairs and evaluation probes for the linear latent
+model (rotated MNIST / Fashion-MNIST). Module overview is in `__init__.py`.
 
 All commands run from `energen/`. `uv run` uses the shared course environment;
 with that environment activated the same commands work without the prefix.
@@ -11,7 +11,7 @@ with that environment activated the same commands work without the prefix.
 **Download a dataset and draw the sanity figure** (once per dataset):
 
 ```bash
-uv run energen data --config configs/rung1_mnist.yaml
+uv run energen data --config configs/linear_supervised.yaml
 ```
 
 Prints the split sizes (train 55000, val 5000, test 10000) and class counts, and
@@ -29,16 +29,6 @@ uv run pytest -q -k "rotation or mask"     # a subset by name
 One test runs on every device that is available (cpu, mps, cuda) and checks that
 it sees the same batch as the CPU.
 
-**Build the data through the run entry point:**
-
-```bash
-uv run energen run --config configs/rung1_mnist.yaml --name smoke
-```
-
-Logs the device, the number of training images and steps per epoch, and for each
-probe the number of images, states and tags, e.g.
-`probe val: 2000 images x 72 states (13 seen, 12 interp, 47 extrap)`.
-
 **Look at batches directly** (in `uv run python`, or a notebook on the course
 environment):
 
@@ -47,7 +37,7 @@ from ebm.config import Config
 from ebm.data import build_data, TAGS
 from ebm.utils import pick_device
 
-cfg = Config.from_yaml("configs/rung1_mnist.yaml")
+cfg = Config.from_yaml("configs/linear_supervised.yaml")
 data = build_data(cfg, pick_device())
 
 b = data.train.batch(0)                  # training pairs: a pure function of (seed, step)
@@ -58,18 +48,18 @@ v = next(iter(data.probes["val"]))       # eval views: every image at every eval
 print(v.x.shape, [TAGS[t] for t in v.tag[:3].tolist()])
 ```
 
-**On the cluster** (not yet run there): `uv sync` from the repo root and
-download on the login node, since the data root is on the shared filesystem,
-then run the tests on a GPU node. `--no-sync` keeps `uv` off the network there.
+**On the cluster:** `uv sync` in the clone, download once (the data root is on
+the shared filesystem), then run the tests on a GPU node.
 
 ```bash
-uv run energen data --config configs/rung1_mnist.yaml --no-figure
-srun -p gpu --gres=gpu:1 uv run --no-sync pytest -q
+uv sync
+uv run energen data --config configs/linear_supervised.yaml --no-figure
+srun -p gpu --gres=gpu:1 uv run pytest -q
 ```
 
 ## Changing the data
 
-Everything is a field under `data:` in the config; `configs/rung1_mnist.yaml`
+Everything is a field under `data:` in the config; `configs/linear_supervised.yaml`
 lists all of them. Copy it and edit the copy.
 
 | To change | Field | Example |
@@ -80,6 +70,7 @@ lists all of them. Copy it and edit the copy.
 | Images per probe | `eval_images` | `2000`; `null` = all (use for final test numbers) |
 | Dataset | `dataset` | `mnist`, `fashion_mnist` |
 | Circular mask | `mask` | `circular`, `none` |
+| Rendering | `samples`, `smooth` | `2` and `0.5` (default); `1` and `0` is plain resampling, which blurs only rotated views |
 
 Angles are in degrees in the config and radians in tensors; positive is
 counter-clockwise. Training angles are the multiples of `step` inside `range`,
@@ -94,7 +85,7 @@ Two views, `a` and `b`, of the same images (`PairBatch` in `pairs.py`):
 | Field | Shape | Meaning |
 |---|---|---|
 | `x_a`, `x_b` | `[B, 1, 32, 32]` | the two views, in [0, 1] |
-| `phi_a`, `phi_b` | `[B, n]` | state of each view; 0 = upright; `n` = kinds of change (1 at rung 1) |
+| `phi_a`, `phi_b` | `[B, n]` | state of each view; 0 = upright; `n` = kinds of change (1: rotation) |
 | `t_a`, `t_b` | `[B, n]` | from each view back to upright: `-phi_a`, `-phi_b` |
 | `t_ab` | `[B, n]` | from view a to view b: `phi_b - phi_a = t_a - t_b` |
 | `y`, `idx` | `[B]` | label; index into the base images |

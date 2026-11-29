@@ -1,6 +1,6 @@
-# energen is a member of the uv workspace rooted two directories up (PHYS-240/):
-# it shares that project's lockfile and environment and is installed into it in
-# editable mode, which is what puts the `energen` command and `import ebm` on the path.
+# A standalone uv project: `uv sync` here builds .venv from uv.lock, on the Mac and
+# on the cluster alike. The editable install puts the `energen` command and
+# `import ebm` on the path.
 [project]
 name = "energen"
 version = "0.1.0"
@@ -9,6 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.1",
     "numpy>=2.5.2",
+    "pandas>=3.0.5",
     "pyyaml>=6.0",
     "torch>=2.4.0",
     "torchvision>=0.19.0",

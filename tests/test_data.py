@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 import pytest
 import torch
 
-from conftest import devices, synthetic
+from conftest import devices, rotation_set, sampler, synthetic
 from ebm.config import Config, DataConfig, StateSpec
-from ebm.data import (EXTRAP, INTERP, SEEN, BaseImages, PairSampler, Probe, Rotation, StateSet,
-                      build_data, disc_mask, load_images, render)
+from ebm.data import EXTRAP, INTERP, SEEN, Rotation, StateSet, build_data, disc_mask, load_images, render
 from ebm.data.sources import stratified_sample
 from ebm.utils import generator
 
@@ -25,13 +25,9 @@ def images(n: int = 64, size: int = 32) -> torch.Tensor:
     return synthetic(n, size, 0)[0].unsqueeze(1)
 
 
-def at(x: torch.Tensor, degrees: float, mask=None) -> torch.Tensor:
+def at(x: torch.Tensor, degrees: float, mask=None, **how) -> torch.Tensor:
     phi = torch.full((len(x), 1), math.radians(degrees))
-    return render(x, phi, [Rotation()], mask)
-
-
-def rotation_set(lo, hi, step) -> StateSet:
-    return StateSet(StateSpec([[lo, hi]], step), Rotation.period)
+    return render(x, phi, [Rotation()], mask, **how)
 
 
 # --- rendering ---------------------------------------------------------------
@@ -46,6 +42,22 @@ def test_positive_rotation_is_counter_clockwise(quarter_turns):
     x = images()
     want = torch.rot90(x / 255, quarter_turns, dims=(-2, -1))   # rot90 turns counter-clockwise
     assert torch.allclose(at(x, 90 * quarter_turns), want, atol=1e-5)
+
+
+def test_no_angle_is_sharper_than_another():
+    x = torch.zeros(64, 1, 32, 32, dtype=torch.uint8)          # thin lines: the detail that resampling blurs
+    g = torch.Generator().manual_seed(0)
+    for i in range(64):
+        for row, col in torch.randint(8, 24, (3, 2), generator=g).tolist():
+            x[i, 0, row, 6:26] = 255
+            x[i, 0, 6:26, col] = 255
+    energy = lambda v: v.pow(2).sum((1, 2, 3)).mean().item()     # the same at every angle unless blur differs
+    plain = [energy(at(x, a)) / energy(at(x, 0)) for a in (2, 10, 45)]
+    assert max(plain) < 0.85                                     # one sample per pixel: only the unrotated view is exact
+    alike = dict(samples=2, smooth=0.5)
+    even = [energy(at(x, a, **alike)) / energy(at(x, 0, **alike)) for a in (0.5, 2, 10, 45, 90)]
+    assert max(abs(r - 1) for r in even) < 0.03
+    assert torch.allclose(at(x, 90, **alike), torch.rot90(at(x, 0, **alike), 1, dims=(-2, -1)), atol=1e-5)
 
 
 def test_mask_shows_the_same_content_at_every_angle():
@@ -124,13 +136,6 @@ def test_split_ignores_the_run_seed_and_follows_split_seed(official):
 
 
 # --- training pairs ----------------------------------------------------------
-
-def sampler(seed: int = 0, device: str = "cpu", step: float | None = 10) -> PairSampler:
-    x, y = synthetic(200, 32, 0)
-    base = BaseImages(x.unsqueeze(1).to(device), y.to(device))
-    return PairSampler(base, [Rotation()], [rotation_set(-60, 60, step)], 32, seed,
-                       disc_mask(32, device))
-
 
 def test_pair_batch_contract():
     s = sampler()
@@ -211,8 +216,21 @@ def test_probe_uses_all_images_when_uncapped(official):
 
 # --- config and devices ------------------------------------------------------
 
-def test_rung1_yaml_spells_out_the_defaults():
-    assert Config.from_yaml(ROOT / "configs/rung1_mnist.yaml").data == DataConfig()
+def test_supervised_yaml_spells_out_the_defaults():
+    assert Config.from_yaml(ROOT / "configs/linear_supervised.yaml").data == DataConfig()
+
+
+def listed(runs: str) -> list[str]:
+    """The run names of scripts/<runs>_runs.sh."""
+    return re.sub(r"#[^\n]*", "", re.search(r"RUNS=\(([^)]*)\)", (ROOT / f"scripts/{runs}_runs.sh").read_text()).group(1)).split()
+
+
+def test_every_run_of_every_list_is_kept_in_a_group_of_its_dataset():
+    for f in sorted((ROOT / "scripts").glob("*_runs.sh")):
+        for name in listed(f.name.removesuffix("_runs.sh")):
+            group = Config.from_yaml(ROOT / f"configs/{name}.yaml").group
+            dataset = "rot3d" if name.startswith("rot3d_") else next((s for s in ("fashion", "kmnist", "cifar") if name.endswith("_" + s)), "mnist")
+            assert group.split("/")[0] == dataset and len(group.split("/")) == 2, (name, group)
 
 
 def test_unknown_data_key_raises(tmp_path):
@@ -229,3 +247,84 @@ def test_every_device_sees_the_same_data(device):
     assert torch.equal(want.idx, got.idx.cpu()) and torch.equal(want.phi_a, got.phi_a.cpu())
     assert torch.allclose(want.x_a, got.x_a.cpu(), atol=1e-4)
     assert torch.allclose(want.x_b, got.x_b.cpu(), atol=1e-4)
+
+
+# --- what runs on the login node ----------------------------------------------
+
+def test_data_command_downloads_where_torch_cannot_be_loaded(tmp_path, monkeypatch, capsys):
+    import sys
+    from ebm import fetch as f
+    from ebm.cli import main
+
+    asked = []
+    monkeypatch.setattr(f, "fetch", lambda name, root: asked.append((name, root)) or True)
+    monkeypatch.setitem(sys.modules, "ebm.data", None)          # importing it now fails, as with a torch that cannot load
+    main(["data", "--config", str(ROOT / "configs/linear_supervised.yaml")])
+    out = capsys.readouterr().out
+    assert asked == [("mnist", "./data")] and "downloaded" in out and "torch cannot be loaded here" in out
+
+
+def test_datasets_are_fetched_without_torch_and_only_whole(tmp_path, monkeypatch):
+    import gzip, hashlib
+    from ebm import fetch as f
+
+    mirror, files = tmp_path / "mirror", {}
+    mirror.mkdir()
+    for i, name in enumerate(("images", "labels")):
+        blob = gzip.compress(bytes([i]) * 100)
+        (mirror / f"{name}.gz").write_bytes(blob)
+        files[name] = hashlib.md5(blob).hexdigest()
+    source = lambda sums: {"toy": ("Toy", ["file:///nowhere/", mirror.as_uri() + "/"], sums)}
+    monkeypatch.setattr(f, "SOURCES", source(files))
+    assert not f.present("toy", tmp_path / "data")
+    assert f.fetch("toy", tmp_path / "data") is True             # the first address fails, the second serves
+    raw = tmp_path / "data/Toy/raw"
+    assert (raw / "labels").read_bytes() == bytes([1]) * 100 and f.present("toy", tmp_path / "data")
+    assert f.fetch("toy", tmp_path / "data") is False            # nothing to do the second time
+    assert not list(raw.glob("*.part"))
+
+    monkeypatch.setattr(f, "SOURCES", source({**files, "labels": "0" * 32}))
+    with pytest.raises(RuntimeError, match="checksum"):
+        f.fetch("toy", tmp_path / "other")
+    assert not (tmp_path / "other/Toy/raw/labels").exists() and not f.present("toy", tmp_path / "other")
+    with pytest.raises(ValueError, match="dataset must be one of"):
+        f.fetch("cifar", tmp_path)
+
+
+@pytest.mark.skipif(__import__("shutil").which("curl") is None, reason="no curl here")
+def test_curl_downloads_where_python_cannot(tmp_path, monkeypatch):
+    import gzip, hashlib, urllib.error, urllib.request
+    from ebm import fetch as f
+
+    mirror = tmp_path / "mirror"
+    mirror.mkdir()
+    blob = gzip.compress(b"x" * 100)
+    (mirror / "images.gz").write_bytes(blob)
+    monkeypatch.setattr(f, "SOURCES", {"toy": ("Toy", [mirror.as_uri() + "/"], {"images": hashlib.md5(blob).hexdigest()})})
+
+    def refuse(*args, **kwargs):
+        raise urllib.error.URLError("certificate verify failed")
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    assert f.fetch("toy", tmp_path / "data") is True
+    assert (tmp_path / "data/Toy/raw/images").read_bytes() == b"x" * 100
+
+
+def test_data_command_downloads_where_torch_fails_with_an_os_error(monkeypatch, capsys):
+    import sys
+    from ebm import fetch as f
+    from ebm.cli import main
+
+    class Unloadable:                                           # as libtorch_cpu.so: failed to map segment
+        def __getattr__(self, name):
+            raise OSError("libtorch_cpu.so: failed to map segment from shared object")
+    monkeypatch.setattr(f, "fetch", lambda name, root: True)
+    monkeypatch.setitem(sys.modules, "ebm.data", Unloadable())
+    main(["data", "--config", str(ROOT / "configs/linear_supervised_kmnist.yaml")])
+    assert "torch cannot be loaded here" in capsys.readouterr().out
+
+
+def test_fetch_runs_as_a_script_without_the_package():
+    import subprocess, sys
+    out = subprocess.run([sys.executable, "-I", str(ROOT / "ebm/fetch.py"), "--help"],
+                         capture_output=True, text=True, check=True).stdout
+    assert "kmnist" in out and "fashion_mnist" in out and "cifar10" in out
