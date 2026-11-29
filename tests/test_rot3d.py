@@ -12,10 +12,10 @@ import torch
 import torch.nn.functional as F
 import yaml
 
-from ebm import utils
+from ebm import existing, utils
 from ebm.config import Config
 from ebm.rot3d import prep
-from ebm.rot3d.eval import evaluate
+from ebm.rot3d.eval import evaluate, summary
 from ebm.rot3d.losses import total, training_losses
 from ebm.rot3d.model import Latent, build, descents, levels, lowest, slope, starts
 from ebm.rot3d.train import train
@@ -59,6 +59,41 @@ def small(tmp_path: Path, name: str = "rot3d_latent_distill", **changes) -> Conf
     if not (tmp_path / "data").exists():
         clouds(tmp_path / "data")
     return cfg
+
+
+LONG = [n for n in NAMES if n.endswith("_long")]                           # ten times the length, views of 128 pixels
+RANKED = [n for n in NAMES if "_rank" in n and n not in LONG]              # the latent model with the ranking of resting poses
+BASE = [n for n in NAMES if n not in LONG + RANKED]
+
+
+def listed(file: str) -> list[str]:
+    text = (ROOT / "scripts" / file).read_text().split("RUNS=(")[1].split(")")[0]
+    return sorted(w for w in text.split() if w.startswith("rot3d_"))
+
+
+def test_the_configs_are_six_runs_at_two_sizes_the_ranked_model_and_the_long_runs():
+    assert (len(BASE), len(RANKED), len(LONG)) == (12, 2, 8)
+    assert listed("rot3d_runs.sh") == sorted(BASE + RANKED) and listed("rot3d_long_runs.sh") == LONG
+    raw = lambda n: yaml.safe_load((ROOT / f"configs/{n}.yaml").read_text())
+    differ = lambda one, other: {k for k in one["rot3d"] if one["rot3d"][k] != other["rot3d"][k]}
+    for name in [n for n in BASE if not n.endswith("_128")]:
+        one, other = raw(name), raw(name + "_128")
+        assert differ(one, other) == {"canvas", "points", "fill", "stem"}
+        assert other["name"] == name + "_128"
+    for name in RANKED:                                                     # the ranking and the descent it was found for, nothing else
+        one, other = raw(name.replace("_rank", "")), raw(name)
+        assert differ(one, other) == {"rank", "starts", "descend_from"} and one["group"] == other["group"]
+        assert (other["rot3d"]["rank"], other["rot3d"]["starts"], other["rot3d"]["descend_from"]) == (1.0, 6, 3)
+    for name in LONG:                                                       # every run of the comparison equally long
+        one, other = raw(name.removesuffix("_long")), raw(name)
+        assert differ(one, other) == {"steps", "eval_every"} and other["group"] == "rot3d/long"
+        assert other["rot3d"]["steps"] == 10 * one["rot3d"]["steps"] == 240000
+    assert {n.removesuffix("_long") for n in LONG} == {n for n in BASE + RANKED if n.endswith("_128")}
+    for a, b in (("rot3d_latent", "rot3d_cnn_pairs"), ("rot3d_latent_distill", "rot3d_cnn_pairs_distill")):   # a model and its baseline
+        one, other = (Config.from_yaml(ROOT / f"configs/{n}.yaml").rot3d for n in (a, b))
+        keys = ("canvas", "points", "label_tilt", "pose_tilt", "pair_usual", "distill", "scale", "stem", "invariant", "vectors", "matrices",
+                "steps", "batch", "lr", "ema")
+        assert all(getattr(one, k) == getattr(other, k) for k in keys)
 
 
 def test_a_view_follows_the_rotation_and_usual_views_keep_the_top(tmp_path):
@@ -214,6 +249,34 @@ def test_only_views_within_the_label_tilt_are_labelled(tmp_path, monkeypatch):
     tilts = torch.acos(((seen[0] @ torch.tensor([0.0, 1.0, 0.0])) * torch.tensor(TOP)).sum(-1).clamp(-1, 1)) * 180 / math.pi
     assert tilts[:8].max() <= 30.01                                          # the labelled half
     assert tilts[8:].max() > 30                                              # the other half: pose only, any tilt
+
+
+@pytest.mark.parametrize("name", ["rot3d_latent_distill_128", "rot3d_cnn_pairs_distill"])
+def test_training_writes_a_run_that_is_found_again(tmp_path, name):
+    cfg = small(tmp_path, name)
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(cfg.to_dict()))
+    assert existing.train_status(path, 0) == "new"
+    run = train(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir))
+    assert existing.train_status(path, 0) == "done"
+    records = run.eval("val")
+    latent = cfg.rot3d.model == "latent"
+    assert set(records.objects) == {"seen", "unseen"} and set(records.weights) == {"final", "raw"}
+    assert len(records) == 3 * 13 * 3 and ("close" in records) == latent
+    result = json.loads((run.path / "result.json").read_text())
+    assert ("ends" in result) == latent and (run.path / "poses.html").exists() == latent
+    if latent:
+        shares = result["ends"]["all"]
+        assert abs(sum(shares[k]["share"] for k in ("stand", "near", "side", "down", "else")) - 100) < 0.5
+    # another number of steps is another run; a run stopped early is resumed
+    raw = cfg.to_dict()
+    raw["rot3d"]["steps"] = 6
+    path.write_text(yaml.safe_dump(raw))
+    assert existing.train_status(path, 0) == "differs"
+    raw["rot3d"]["steps"] = 4
+    path.write_text(yaml.safe_dump(raw))
+    (run.path / "train.log").write_text("10:00:00 step 2\n")
+    assert existing.train_status(path, 0) == "resume"
 
 
 def test_a_resumed_run_ends_where_an_unbroken_one_does(tmp_path, monkeypatch):

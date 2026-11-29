@@ -225,6 +225,23 @@ def listed(runs: str) -> list[str]:
     return re.sub(r"#[^\n]*", "", re.search(r"RUNS=\(([^)]*)\)", (ROOT / f"scripts/{runs}_runs.sh").read_text()).group(1)).split()
 
 
+@pytest.mark.parametrize("name, dataset, suffix", [(name.removesuffix("_" + suffix), dataset, suffix)
+                                                   for dataset, suffix in (("fashion_mnist", "fashion"), ("kmnist", "kmnist"), ("cifar10", "cifar"))
+                                                   for name in listed(suffix)])
+def test_other_dataset_config_differs_from_mnist_only_in_dataset(name, dataset, suffix):
+    assert name in listed("paper")                                            # another dataset runs nothing MNIST does not
+    mnist = Config.from_yaml(ROOT / f"configs/{name}.yaml").to_dict()
+    other = Config.from_yaml(ROOT / f"configs/{name}_{suffix}.yaml").to_dict()
+    assert (other.pop("name"), other["data"].pop("dataset")) == (f"{name}_{suffix}", dataset)
+    assert (mnist.pop("group").split("/"), other.pop("group").split("/")[0]) == (["mnist", mnist_kind(name)], suffix)
+    mnist.pop("name"), mnist["data"].pop("dataset")
+    assert other == mnist
+
+
+def mnist_kind(name: str) -> str:
+    return "beyond" if "_beyond" in name else "reach" if "_reach" in name else "baselines" if name.startswith("cnn_") else "models"
+
+
 def test_every_run_of_every_list_is_kept_in_a_group_of_its_dataset():
     for f in sorted((ROOT / "scripts").glob("*_runs.sh")):
         for name in listed(f.name.removesuffix("_runs.sh")):
