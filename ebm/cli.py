@@ -4,6 +4,9 @@
     uv run energen train  --config configs/linear_supervised.yaml    train, validate, checkpoint
     uv run energen eval   --run linear_supervised                    final numbers on the test split
     uv run energen report --runs linear_supervised                   figures and tables
+
+A config's `family` picks the model: `linear` (configs/linear_*.yaml) or
+`annealed` (configs/annealed_*.yaml). `train`, `eval` and `report` work for both.
 """
 from __future__ import annotations
 
@@ -59,14 +62,21 @@ def train(args: argparse.Namespace) -> None:
         cfg.set(name, yaml.safe_load(value))
     if args.epochs is not None:
         cfg.train.epochs = args.epochs
+
+    if args.steps is not None:
+        cfg.annealed.steps = args.steps
     if args.images is not None:
-        cfg.data.eval_images = args.images
+        cfg.data.eval_images = cfg.annealed.eval_images = args.images
 
     utils.seed_everything(cfg.seed)
     device = utils.pick_device(cfg.device)
     log = utils.get_logger(cfg.run_dir)
     log.info(f"run='{cfg.name}' family={cfg.family} seed={cfg.seed} dataset={cfg.data.dataset} device={device}")
-    fit(cfg, device, log)
+    if cfg.family == "annealed":
+        from .annealed import train as fit_annealed
+        fit_annealed(cfg, device, log)
+    else:
+        fit(cfg, device, log)
 
 
 def evaluate(args: argparse.Namespace) -> None:
@@ -80,6 +90,9 @@ def evaluate(args: argparse.Namespace) -> None:
 
     for run in find_runs(args.out_dir, [args.run]):
         cfg = Config.from_yaml(run.config_path)
+        if cfg.family == "annealed":
+            evaluate_annealed(args, run, cfg)
+            continue
         if args.references:
             cfg.model.readout.references = args.references
         if args.full:
@@ -97,6 +110,29 @@ def evaluate(args: argparse.Namespace) -> None:
         acc = aggregate(records, ["readout", "tag"])
         print(f"{run.path} ({args.checkpoint}.pt, step {step}) on {args.split}:")
         print(acc[["readout", "tag", "n", "accuracy", "mean_steps"]].to_string(index=False))
+
+
+def evaluate_annealed(args: argparse.Namespace, run, cfg: Config) -> None:
+    """The final model of an annealed run on a split, optionally with another number of starts."""
+    from . import annealed, utils
+
+    a = cfg.annealed
+    if args.starts is not None:
+        a.starts = args.starts
+    if args.pick is not None:
+        a.pick = args.pick
+    if args.full:
+        a.eval_images = 10 ** 9
+    elif args.images is not None:
+        a.eval_images = args.images
+    device = utils.pick_device(args.device or cfg.device)
+    net, warp, sigma = annealed.build(cfg, device)
+    step = utils.load_checkpoint(run.checkpoint("last"), net)["step"]
+    net.eval()
+    records = annealed.evaluate(net, warp, annealed.probe_images(cfg, args.split, device), a, sigma, args.split, step)
+    run.write_eval(args.split + (f"_starts{a.starts}{a.pick}" if a.starts > 1 else ""), records)
+    print(f"{run.path} (step {step}) on {args.split}, {a.starts} start(s), inside / outside the training spans:")
+    print(annealed.show(annealed.summary(records)))
 
 
 def report(args: argparse.Namespace) -> None:
@@ -127,6 +163,7 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE",
                    help="set a field of the config by its dotted name, e.g. loss.land=10 (repeatable); for sweeps, with --name")
     t.add_argument("--epochs", type=int, help="override train.epochs, e.g. to extend a finished run")
+    t.add_argument("--steps", type=int, help="override annealed.steps")
     t.add_argument("--images", type=int, help="validation images instead of the config's, for a quick check")
     t.set_defaults(func=train)
 
@@ -138,6 +175,8 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("--images", type=int, help="images per probe or condition instead of the config's, for a quick check")
     e.add_argument("--references", choices=["prototypes", "exemplars"],
                    help="linear: compare views with these instead of the config's; records go to eval_<split>_<references>.csv")
+    e.add_argument("--starts", type=int, help="annealed: descents per view; records go to eval_<split>_starts<n><pick>.csv")
+    e.add_argument("--pick", choices=["last", "sum"], help="annealed: what picks among starts")
     e.add_argument("--device")
     e.add_argument("--out-dir", default="./experiments")
     e.set_defaults(func=evaluate)

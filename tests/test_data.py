@@ -233,6 +233,16 @@ def test_every_run_of_every_list_is_kept_in_a_group_of_its_dataset():
             assert group.split("/")[0] == dataset and len(group.split("/")) == 2, (name, group)
 
 
+def test_a_field_is_set_by_its_dotted_name():
+    cfg = Config.from_yaml(ROOT / "configs/linear_supervised.yaml")
+    cfg.set("loss.land", 10), cfg.set("annealed.contrast", 0.1), cfg.set("group", "sweeps/mnist"), cfg.set("annealed.beyond", None)
+    assert (cfg.loss.land, cfg.annealed.contrast, cfg.group, cfg.annealed.beyond) == (10.0, 0.1, "sweeps/mnist", None)
+    assert isinstance(cfg.loss.land, float)                                   # as a YAML file would give it
+    for name in ("loss.lnad", "lss.land", "loss", "loss.land.more", "run_dir"):
+        with pytest.raises(ValueError, match="no field"):
+            cfg.set(name, 1)
+
+
 def test_unknown_data_key_raises(tmp_path):
     path = tmp_path / "c.yaml"
     path.write_text("data: {datset: mnist}\n")
@@ -250,6 +260,16 @@ def test_every_device_sees_the_same_data(device):
 
 
 # --- what runs on the login node ----------------------------------------------
+
+def test_the_command_line_and_the_download_load_nothing_heavy(tmp_path):
+    """A login node often cannot load torch; reading a config and fetching a dataset must not need it."""
+    import subprocess, sys
+    code = ("import sys, ebm.cli, ebm.fetch; from ebm.config import Config; "
+            f"print(Config.from_yaml({str(ROOT / 'configs/annealed_supervised.yaml')!r}).name); "
+            "print([m for m in ('torch', 'torchvision', 'pandas', 'numpy', 'matplotlib') if m in sys.modules])")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, cwd=tmp_path).stdout
+    assert out.split() == ["annealed_supervised", "[]"], out
+
 
 def test_data_command_downloads_where_torch_cannot_be_loaded(tmp_path, monkeypatch, capsys):
     import sys
