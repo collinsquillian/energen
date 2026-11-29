@@ -9,7 +9,8 @@ import torch
 
 from conftest import devices, rotation_set, sampler, synthetic
 from ebm.config import Config, DataConfig, StateSpec
-from ebm.data import EXTRAP, INTERP, SEEN, Rotation, StateSet, build_data, disc_mask, load_images, render
+from ebm.data import (EXTRAP, INTERP, SEEN, BaseImages, PairSampler, Probe, Rotation, StateSet,
+                      build_data, disc_mask, load_images, render)
 from ebm.data.sources import stratified_sample
 from ebm.utils import generator
 
@@ -258,6 +259,19 @@ def test_a_field_is_set_by_its_dotted_name():
     for name in ("loss.lnad", "lss.land", "loss", "loss.land.more", "run_dir"):
         with pytest.raises(ValueError, match="no field"):
             cfg.set(name, 1)
+
+
+def test_every_weight_of_the_sweep_is_a_field_of_its_config():
+    text = (ROOT / "scripts/slurm_sweep.sh").read_text()
+    lines = re.findall(r'^  "([\w]+)\|([\w.]+)\|([\d. ]+)"', text, re.M)
+    assert len(lines) == 15
+    for config, name, values in lines:
+        suffixes = ("",) if config.startswith("rot3d_") else ("", "_fashion", "_kmnist", "_cifar")
+        for suffix in suffixes:
+            cfg = Config.from_yaml(ROOT / f"configs/{config}{suffix}.yaml")
+            now = getattr(getattr(cfg, name.split(".")[0]), name.split(".")[1])
+            assert now > 0 and now not in map(float, values.split()), (config, name)   # a weight that is on, at other values
+            cfg.set(name, float(values.split()[0]))
 
 
 def test_unknown_data_key_raises(tmp_path):
