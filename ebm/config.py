@@ -347,9 +347,57 @@ class Rot3dConfig:
 
 
 @dataclass
+class VlmConfig:
+    """A vision-language model asked for the class of the test views of the 3D runs (family: vlm).
+
+    Nothing is trained. The pictures and the test are those of the `rot3d` section (canvas, points,
+    fill, eval_objects, label_tilt): the held-out objects and views every rot3d run is scored on.
+    Asked through Anthropic's batch interface; the key is read from ANTHROPIC_API_KEY.
+    """
+    model: str = "claude-haiku-5-5"
+    effort: str = "medium"            # how much the model may reason before it answers: low | medium | high | xhigh | max
+    max_tokens: int = 2048            # reasoning and answer together; an answer cut off here counts as wrong
+    # What is asked with every picture; {classes} becomes the class names. The answer is held to one of them.
+    prompt: str = ("This is a picture of one 3D object, drawn in grey on a black background. The object may be shown "
+                   "in any orientation, for example lying on a side or upside down. Which of these is it: {classes}?")
+    upscale: int = 1                  # every pixel repeated this many times a side before the picture is sent
+    # Labelled examples before the picture in question: this many training objects of every class (never a held-out
+    # one), drawn by `seed`, each standing upright at a random heading, its class name before it. 0: none.
+    examples: int = 0
+    examples_prompt: str = ("Each of the following {n} pictures shows one 3D object, drawn in grey on a black background "
+                            "and standing upright. The name of the object comes before its picture.")
+    # How many of the views of the test are asked, drawn at random over all of them by `seed` (0: all). The draw is
+    # an order of all views of which the first `views` are taken, so a run asked for more later keeps its answers.
+    views: int = 0
+    batch: int = 5000                 # views per batch request
+    poll: float = 30.0                # seconds between looks at the batches
+
+
+@dataclass
+class ClipConfig:
+    """CLIP on the test views of the 3D runs (family: clip): a pretrained pair of encoders, one for pictures and one
+    for text, that places a picture near the text that describes it. It is never trained here.
+
+    The pictures and the test are those of the `rot3d` section, as for `vlm`. Two ways to read a class:
+    zero-shot (`probe: 0`), the class whose texts lie nearest to the picture; or a linear layer on the frozen
+    picture features, fit on labelled views of the training objects tilted by at most `rot3d.label_tilt`.
+    """
+    arch: str = "ViT-B-32-quickgelu"  # the model and its weights, as open_clip names them (OpenAI's weights: the -quickgelu models)
+    pretrained: str = "openai"
+    # zero-shot: the texts of a class, {name} its name; the class is placed at the mean of their features
+    prompts: list[str] = field(default_factory=lambda: ["a 3D rendering of a {name}.", "a picture of a {name}."])
+    probe: int = 0                    # labelled views per training object the linear layer is fit on, drawn by `seed` (0: zero-shot)
+    probe_steps: int = 1000           # iterations of L-BFGS on all of them at once, at most
+    # Weight on the squared weights of the layer. Of several, the one that reads best on a fifth of the training
+    # objects left out of a first fit (their labelled views; no held-out object, no larger tilt); then all are fit.
+    probe_decay: list[float] = field(default_factory=lambda: [1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9])
+    batch: int = 256                  # pictures a pass through the encoder
+
+
+@dataclass
 class Config:
     # --- identity ---
-    family: str = "linear"            # linear | annealed | cnn | rot3d: which model the run trains
+    family: str = "linear"            # linear | annealed | cnn | rot3d | vlm: which model the run trains (vlm: asks)
     name: str = "debug"
     seed: int = 0
 
@@ -369,6 +417,12 @@ class Config:
 
     # --- objects under 3D rotation (family: rot3d) ---
     rot3d: Rot3dConfig = field(default_factory=Rot3dConfig)
+
+    # --- a vision-language model on the test views of the 3D runs (family: vlm) ---
+    vlm: VlmConfig = field(default_factory=VlmConfig)
+
+    # --- CLIP on the test views of the 3D runs (family: clip) ---
+    clip: ClipConfig = field(default_factory=ClipConfig)
 
     # --- io / hardware ---
     out_dir: str = "./experiments"
@@ -398,9 +452,13 @@ class Config:
             known["cnn"] = CnnConfig(**(known["cnn"] or {}))
         if "rot3d" in known:
             known["rot3d"] = Rot3dConfig(**(known["rot3d"] or {}))
+        if "vlm" in known:
+            known["vlm"] = VlmConfig(**(known["vlm"] or {}))
+        if "clip" in known:
+            known["clip"] = ClipConfig(**(known["clip"] or {}))
         cfg = cls(**known)
-        if cfg.family not in ("linear", "annealed", "cnn", "rot3d"):
-            raise ValueError(f"family must be linear, annealed, cnn or rot3d, got {cfg.family!r}")
+        if cfg.family not in ("linear", "annealed", "cnn", "rot3d", "vlm", "clip"):
+            raise ValueError(f"family must be linear, annealed, cnn, rot3d, vlm or clip, got {cfg.family!r}")
         cfg.extra.update(extra)
         return cfg
 
@@ -435,7 +493,8 @@ class Config:
 
 
 # --- when two configs describe the same run -------------------------------------------
-_READS = {"linear": ("data", "model", "loss", "train"), "annealed": ("data", "annealed"), "rot3d": ("rot3d",)}
+_READS = {"linear": ("data", "model", "loss", "train"), "annealed": ("data", "annealed"), "rot3d": ("rot3d",),
+          "vlm": ("rot3d", "vlm"), "clip": ("rot3d", "clip")}
 
 
 def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
@@ -449,7 +508,7 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
     views = (cfg.get("cnn") or {}).get("views")
     reads = _READS.get(cfg["family"]) or (("data", "annealed", "cnn") if views == "annealed"
                                           else ("data", "model", "loss", "train", "cnn"))
-    for section in ("data", "model", "loss", "train", "annealed", "cnn", "rot3d"):
+    for section in ("data", "model", "loss", "train", "annealed", "cnn", "rot3d", "vlm", "clip"):
         if section not in reads:
             cfg.pop(section, None)
     if "train" in cfg and not epochs:
@@ -473,6 +532,14 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             r.pop("starts", None)
         if not r.get("descend_from"):                     # ... through every level
             r.pop("descend_from", None)
+    if "vlm" in cfg:
+        for key in ("batch", "poll", "views"):            # how the views are sent and how many, not what is asked
+            cfg["vlm"].pop(key, None)
+        if not cfg["vlm"].get("examples"):                # runs from before examples could be shown had none
+            cfg["vlm"].pop("examples", None)
+            cfg["vlm"].pop("examples_prompt", None)
+    if "clip" in cfg:
+        cfg["clip"].pop("batch", None)                    # how many pictures a pass, not what is computed
     if "cnn" in cfg and cfg["cnn"].get("train_on") != "inputs":
         cfg["cnn"].pop("outside", None)                   # runs from before it was added lack it
     return cfg

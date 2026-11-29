@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import pandas as pd
 import torch
 import torch.nn.functional as F
 import yaml
@@ -311,6 +312,123 @@ class Service:
             yield self.N(custom_id=r["custom_id"], result=self.N(type="succeeded", message=message))
 
 
+def asked(tmp_path: Path, **changes) -> Config:
+    cfg = Config.from_yaml(ROOT / "configs/vlm_haiku_rot3d_128.yaml")
+    cfg.data.root, cfg.out_dir, cfg.device = str(tmp_path / "data"), str(tmp_path / "experiments"), "cpu"
+    cfg.rot3d.points, cfg.rot3d.canvas, cfg.rot3d.eval_objects, cfg.vlm.batch, cfg.vlm.poll = 512, 64, 6, 50, 0.0
+    for key, value in changes.items():
+        setattr(cfg.vlm, key, value)
+    if not (tmp_path / "data").exists():
+        clouds(tmp_path / "data")
+    return cfg
+
+
+def test_the_asked_model_sees_the_views_of_the_trained_runs(tmp_path):
+    import base64
+    import io
+
+    from PIL import Image
+
+    from ebm.rot3d.eval import test_objects, test_views
+    from ebm.rot3d.vlm import ask
+
+    assert Config.from_yaml(ROOT / "configs/vlm_haiku_rot3d_128.yaml").rot3d.canvas == Config.from_yaml(ROOT / "configs/rot3d_latent_128.yaml").rot3d.canvas
+    cfg, service = asked(tmp_path), Service()
+    run = ask(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), service)
+    requests = [r for batch in service.sent.values() for r in batch]
+    assert [len(b) for b in service.sent.values()] == [50, 50, 50, 50, 34] and len({r["custom_id"] for r in requests}) == 6 * 39
+    # the first request is the first held-out object of the test in the first record's view, as a picture of the config's size
+    shapes = Shapes.load(cfg, "cpu")
+    _, objects = test_objects(shapes, cfg.rot3d)
+    degrees, direction, T, heading = next(iter(test_views(shapes, objects)))
+    picture, question = requests[0]["params"]["messages"][0]["content"]
+    sent = torch.from_numpy(np.array(Image.open(io.BytesIO(base64.b64decode(picture["source"]["data"]))))) / 255
+    assert torch.allclose(sent, shapes.view(objects[:1], T[:1] @ usual(heading[:1]))[0, 0], atol=1 / 255)
+    assert "a, b, c, d" in question["text"] and requests[0]["params"]["model"] == "claude-haiku-5-5"
+    # the records of a trained run, for held-out objects: right where the object is of the first class
+    records = run.eval("val")
+    share = (shapes.y[objects] == 0).float().mean().item()
+    assert len(records) == 39 and set(records.objects) == {"unseen"} and set(records.model) == {"vlm"}
+    assert records.accuracy.tolist() == pytest.approx([share] * 39) and records.inside.sum() == 3 * 3
+    result = json.loads((run.path / "result.json").read_text())
+    assert result["views"] == 6 * 39 and result["input_tokens"] == 10 * 6 * 39 and result["answered"] == 1
+    assert "done: " in (run.path / "train.log").read_text()
+    # asked again, nothing is sent; with the trained runs it is one more row of the table
+    again = Service()
+    ask(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), again)
+    assert not again.sent
+    from ebm.results import find_runs, report
+    text = report(find_runs(tmp_path / "experiments", [cfg.name]), "val", tmp_path / "results")[1].read_text()
+    assert text.splitlines()[2].split()[:2] == [cfg.name, "1"] and "--" in text.splitlines()[2]
+
+
+def test_failed_requests_are_asked_again_and_no_answer_is_a_wrong_answer(tmp_path):
+    from ebm.rot3d.vlm import ask
+
+    cfg, service = asked(tmp_path), Service(fail=7)
+    assert ask(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), service) is None      # views are left: no records yet
+    assert not (cfg.run_dir / "eval_val.csv").exists()
+    second = Service(stop="max_tokens")                                                       # cut off: kept, and wrong
+    run = ask(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), second)
+    assert [len(b) for b in second.sent.values()] == [7]
+    result = json.loads((run.path / "result.json").read_text())
+    assert result["stops"] == {"end_turn": 6 * 39 - 7, "max_tokens": 7} and result["answered"] == pytest.approx(1 - 7 / (6 * 39))
+    # a batch sent before the command was stopped is read by the next start, not sent again
+    other = asked(tmp_path)
+    other.name = "stopped"
+    lost = Service()
+    lost.retrieve = lambda batch: (_ for _ in ()).throw(KeyboardInterrupt)
+    with pytest.raises(KeyboardInterrupt):
+        ask(other, torch.device("cpu"), utils.get_logger(other.run_dir), lost)
+    lost.retrieve = lambda batch: lost.N(id=batch, processing_status="ended")
+    before = len(lost.sent)
+    assert ask(other, torch.device("cpu"), utils.get_logger(other.run_dir), lost) is not None and len(lost.sent) == before
+    # labelled examples: the same in every request, of training objects only, one of every class and then the next
+    shown, service = asked(tmp_path, examples=2), Service()
+    shown.name = "examples"
+    ask(shown, torch.device("cpu"), utils.get_logger(shown.run_dir), service)
+    first, last = (batch[k]["params"]["messages"][0]["content"] for batch, k in ((service.sent["batch0"], 0), (service.sent["batch4"], -1)))
+    assert first[:-2] == last[:-2] and first[-2] != last[-2] and len(first) == 1 + 2 * 2 * 4 + 2
+    assert "8 pictures" in first[0]["text"] and [b["text"] for b in first[1:-2:2]] == ["a:", "b:", "c:", "d:"] * 2
+    from ebm.rot3d.vlm import examples
+    shapes = Shapes.load(shown, "cpu")
+    assert examples(shapes, list("abcd"), shown) == first[:-2] and not examples(shapes, list("abcd"), asked(tmp_path))
+    other_seed = asked(tmp_path, examples=2)
+    other_seed.seed = 1
+    assert examples(shapes, list("abcd"), other_seed) != first[:-2]
+    # some of the views, drawn over all of them; asked for more later, the run keeps what it has
+    some, service = asked(tmp_path, views=40), Service()
+    some.name = "some"
+    run = ask(some, torch.device("cpu"), utils.get_logger(some.run_dir), service)
+    ids = [r["custom_id"] for r in service.sent["batch0"]]
+    assert len(ids) == 40 == len(set(ids)) and len({i[:3] for i in ids}) > 10 and run.eval("val").n.sum() == 40
+    assert json.loads((run.path / "result.json").read_text())["views"] == 40
+    some.vlm.views = 100
+    run = ask(some, torch.device("cpu"), utils.get_logger(some.run_dir), service)
+    more = [r["custom_id"] for r in service.sent["batch1"]] + [r["custom_id"] for r in service.sent["batch2"]]
+    assert len(more) == 60 and not set(more) & set(ids) and run.eval("val").n.sum() == 100 and len(service.sent) == 3
+    # a batch is also sent before it passes the size the service takes
+    from ebm.rot3d import vlm
+    heavy, service = asked(tmp_path, examples=2), Service()
+    heavy.name = "heavy"
+    weight = len(json.dumps(vlm.request("r00_o0000", "", list("abcd"), heavy, first[:-2])))
+    old, vlm.BATCH_BYTES = vlm.BATCH_BYTES, 10 * weight
+    try:
+        ask(heavy, torch.device("cpu"), utils.get_logger(heavy.run_dir), service)
+    finally:
+        vlm.BATCH_BYTES = old
+    sizes = [len(b) for b in service.sent.values()]
+    assert sum(sizes) == 6 * 39 and max(sizes) < 10 and len(sizes) > 6 * 39 // 10
+    # a run from before examples could be shown is the run without them
+    from ebm.config import same_run
+    before = cfg.to_dict()
+    del before["vlm"]["examples"], before["vlm"]["examples_prompt"]
+    assert same_run(before, cfg.to_dict()) and not same_run(before, shown.to_dict() | {"name": cfg.name})
+    # another question is another run
+    with pytest.raises(ValueError):
+        ask(asked(tmp_path, effort="low"), torch.device("cpu"), utils.get_logger(cfg.run_dir), Service())
+
+
 # --- CLIP on the same test (family: clip); a stand-in for the two encoders ---
 class Encoders:
     """Picture features: the picture, coarse; text features: fixed directions, one per text."""
@@ -321,3 +439,26 @@ class Encoders:
     def text(self, texts):
         g = torch.Generator().manual_seed(sum(map(ord, "".join(texts))))
         return F.normalize(torch.randn(len(texts), 16, generator=g), dim=-1)
+
+
+@pytest.mark.parametrize("name", ["clip_b32_rot3d_128", "clip_l14_rot3d_128_probe"])
+def test_clip_reads_the_views_of_the_trained_runs(tmp_path, name):
+    from ebm.rot3d.clip import run as read
+
+    cfg = Config.from_yaml(ROOT / f"configs/{name}.yaml")
+    assert cfg.rot3d.canvas == Config.from_yaml(ROOT / "configs/rot3d_latent_128.yaml").rot3d.canvas
+    cfg.data.root, cfg.out_dir, cfg.device = str(tmp_path / "data"), str(tmp_path / "experiments"), "cpu"
+    cfg.rot3d.points, cfg.rot3d.canvas, cfg.rot3d.eval_objects, cfg.clip.batch = 512, 32, 6, 5
+    clouds(tmp_path / "data")
+    out = read(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), Encoders())
+    records, answers = out.eval("val"), pd.read_json(out.path / "answers.jsonl", lines=True)
+    assert len(records) == 39 and set(records.model) == {"clip"} and set(records.objects) == {"unseen"} and records.inside.sum() == 9
+    assert len(answers) == 6 * 39 and answers.id.is_unique and (answers.answer == answers.label).mean() == pytest.approx(records.accuracy.mean())
+    assert "done: " in (out.path / "train.log").read_text() and ("linear layer fit on" in (out.path / "train.log").read_text()) == bool(cfg.clip.probe)
+    from ebm.results import find_runs, report
+    text = report(find_runs(tmp_path / "experiments", [cfg.name]), "val", tmp_path / "results")[1].read_text()
+    assert text.splitlines()[2].split()[:2] == [cfg.name, "1"]
+    other = Config.from_yaml(ROOT / f"configs/{name}.yaml")
+    other.data.root, other.out_dir, other.clip.prompts = cfg.data.root, cfg.out_dir, ["{name}"]
+    with pytest.raises(ValueError):                           # other texts are another run
+        read(other, torch.device("cpu"), utils.get_logger(cfg.run_dir), Encoders())

@@ -1,0 +1,31 @@
+# CLIP on the test of the 3D runs: zero-shot, the class whose texts lie nearest to the picture. No label is used.
+# CLIP (the small one, ViT-B/32) is a pretrained pair of encoders for pictures and text; it is never trained here.
+# The views of 128 pixels of the held-out objects that every rot3d run is scored on. Runs on the Mac:
+#   uv run energen clip --config configs/clip_b32_rot3d_128.yaml
+family: clip
+name: clip_b32_rot3d_128
+seed: 0
+device: auto
+out_dir: ./experiments
+group: rot3d                 # the folder under out_dir the run is kept in: beside the 3D runs it is compared with
+
+data:
+  dataset: modelnet10
+  root: ./data
+  split_seed: 0
+
+rot3d:                    # the pictures and the test of configs/rot3d_*_128.yaml
+  canvas: 128
+  points: 65536
+  fill: 5
+  label_tilt: 30.0        # no label is used: where the summary splits the tilts
+  eval_objects: 800
+
+clip:
+  arch: ViT-B-32-quickgelu      # OpenAI's weights were trained with this activation
+  pretrained: openai
+  prompts: ["a 3D rendering of a {name}.", "a picture of a {name}."]   # zero-shot: the texts of a class
+  probe: 0                # 0: zero-shot
+  probe_steps: 1000
+  probe_decay: [1.0e-4, 1.0e-5, 1.0e-6, 1.0e-7, 1.0e-8, 1.0e-9]   # the best on training objects left out of a first fit
+  batch: 256

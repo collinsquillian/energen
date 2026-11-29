@@ -33,7 +33,7 @@ def report(runs: list[Run], split: str, out: str | Path = "results",
         return cfg["cnn"]["views"] if cfg.get("family") == "cnn" else cfg.get("family", "linear")
 
     linear, annealed = [r for r in runs if family(r) == "linear"], [r for r in runs if family(r) == "annealed"]
-    rot3d = [r for r in runs if family(r) == "rot3d" and r.eval_path("val").exists()]
+    rot3d = [r for r in runs if family(r) in ("rot3d", "vlm", "clip") and r.eval_path("val").exists()]   # vlm: a model asked on the same test
     written = (_linear(linear, split, out) if linear else []) + (_annealed(annealed, split, out) if annealed else [])
     written += _rot3d(rot3d, out) if rot3d else []
 
