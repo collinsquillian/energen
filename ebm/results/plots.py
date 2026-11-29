@@ -159,6 +159,52 @@ def training(metrics: pd.DataFrame, val: pd.DataFrame, path: Path, per_epoch: fl
         return _save(fig, path)
 
 
+def annealed_by_value(records: pd.DataFrame, path: Path) -> Path:
+    """The annealed model: accuracy against the value of the kind of change that is swept.
+
+    A row per run, a panel per kind. Two lines: read after the descent, and read
+    without any descent on the widest level. A plain CNN baseline (pick "direct") has one
+    line, its reading of the view as given. A band over seeds.
+    """
+    runs, kinds = list(records.run.unique()), list(records.kind.unique())
+    axis = {"rotation": "rotation (degrees)", "zoom": "zoom (factor)", "shift": "shift (pixels)"}
+    model = (("first_look", "no descent", INK_2, 1.0, (0, (3, 2))), ("correct", "descent", SERIES["descent"], 1.5, "-"))
+    plain = (("correct", "plain CNN", INK, 1.2, "-"),)
+    with plt.rc_context(STYLE):
+        fig, axes = plt.subplots(len(runs), len(kinds), figsize=(WIDTH, 0.4 + 1.5 * len(runs)), sharey=True,
+                                 sharex="col", squeeze=False, layout="constrained")
+        for i, (row, run) in enumerate(zip(axes, runs)):
+            lines = plain if (records.loc[records.run == run, "pick"] == "direct").all() else model
+            for ax, kind in zip(row, kinds):
+                r = records[(records.run == run) & (records.kind == kind)]
+                inside = r.loc[r.inside, "value"]
+                ax.axvspan(inside.min(), inside.max(), color=WASH, lw=0, zorder=0)
+                for column, label, colour, width, dash in lines:
+                    per_seed = r.assign(rate=r[column] / r.n).pivot_table(index="value", columns="seed", values="rate")
+                    mean, std = per_seed.mean(axis=1), per_seed.std(axis=1).fillna(0)
+                    ax.plot(mean.index, mean, color=colour, lw=width, ls=dash, label=label)
+                    ax.fill_between(mean.index, mean - std, mean + std, color=colour, alpha=0.12, lw=0)
+                if kind == "zoom":
+                    ax.set_xscale("log")
+                    ax.set_xticks(sorted(r.value.unique())[::2])
+                    ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:.2g}"))
+                    ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+                elif kind == "rotation":
+                    ax.set_xticks(range(-180, 181, 90))
+                ax.set_ylim(0.5, 1.005)
+                if ax is row[0]:
+                    ax.set_ylabel("accuracy")
+                    ax.set_title(run, loc="left")
+                if i == len(runs) - 1:
+                    ax.set_xlabel(axis.get(kind, kind))
+        handles = {h.get_label(): h for ax in axes.flat for h in ax.get_lines() if not h.get_label().startswith("_")}
+        axes[0, -1].legend(handles.values(), handles.keys(), loc="lower right", bbox_to_anchor=(1, 1),
+                           ncols=len(handles), handlelength=1.8, borderaxespad=0.2, columnspacing=1.2)
+        axes[0, 1].annotate("training span", (0.5, 1), xycoords="axes fraction", xytext=(0, 2),
+                            textcoords="offset points", ha="center", va="bottom", fontsize=6, color=MUTED)
+        return _save(fig, path)
+
+
 def _show(ax, x) -> None:
     """One view [C, S, S] in [0, 1]: grey with one channel, colour with three."""
     x = x.detach().float().cpu()

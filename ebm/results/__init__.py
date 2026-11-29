@@ -20,9 +20,18 @@ from .runs import IN_RANGE, READOUTS, Run, aggregate, find_runs, in_range_accura
 def report(runs: list[Run], split: str, out: str | Path = "results",
            paper: str | Path | None = None) -> list[Path]:
     """Write every figure and table for these runs into out/; optionally copy them into the paper.
+
+    Runs of the linear model and of the annealed model are reported separately:
+    their records hold different things.
     """
     out = Path(out)
-    written = _linear(runs, split, out) if runs else []
+
+    def family(r: Run) -> str:
+        cfg = r.read_config()
+        return cfg.get("family", "linear")
+
+    linear, annealed = [r for r in runs if family(r) == "linear"], [r for r in runs if family(r) == "annealed"]
+    written = (_linear(linear, split, out) if linear else []) + (_annealed(annealed, split, out) if annealed else [])
 
     if paper is not None:
         for path in written:
@@ -54,3 +63,14 @@ def _linear(runs: list[Run], split: str, out: Path) -> list[Path]:
              for r in runs for refs in ("prototypes", "exemplars") if r.eval_path(f"{split}_{refs}").exists()]
     return figures + [tables.accuracy_table(pd.concat([records] + other, ignore_index=True),
                                             out / "tables" / f"accuracy_{split}.tex")]
+
+
+def _annealed(runs: list[Run], split: str, out: Path) -> list[Path]:
+    from . import plots, tables
+
+    # eval_<split>.csv holds one descent per view; eval_<split>_starts<n><pick>.csv several (`energen eval --starts`)
+    records = pd.concat([pd.read_csv(path).assign(run=r.name, seed=r.seed)
+                         for r in runs for path in sorted(r.path.glob(f"eval_{split}*.csv"))], ignore_index=True)
+    return [plots.annealed_by_value(records[records.starts == records.starts.min()],
+                                    out / "figures" / f"annealed_{split}.pdf"),
+            tables.annealed_table(records, out / "tables" / f"annealed_{split}.tex")]

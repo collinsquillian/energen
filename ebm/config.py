@@ -4,6 +4,8 @@ A run is fully described by its config file. `family` names the model:
 
     linear     encoder, linear latent action and decoder (report, Sections 3.1 to 3.3);
                sections data, model, loss, train
+    annealed   an energy over the parameters of a warp, learned at several noise
+               levels (report, Section 3.4); section annealed
 """
 from __future__ import annotations
 
@@ -155,9 +157,96 @@ class TrainConfig:
 
 
 @dataclass
+class WarpKind:
+    """One kind of change of the annealed model, in its own measure: degrees (rotation),
+    a factor (zoom) or pixels (shift)."""
+    span: float                       # training views lie within +-span (zoom: between 1/span and span)
+    unit: float                       # noise of width sigma moves this kind by sigma units
+    test: list[float] = field(default_factory=list)   # values the evaluation sweeps, inside and beyond the span
+
+
+def _turning():
+    return {"rotation": WarpKind(60.0, 90.0, [float(a) for a in range(-180, 180, 15)])}
+
+
+@dataclass
+class AnnealedConfig:
+    """The annealed model: an energy over the parameters of a warp, one landscape per noise level.
+
+    Uses `data` for the images (dataset, canvas, smooth, samples, split) and nothing else of
+    the linear model's sections.
+    """
+    kinds: dict[str, WarpKind] = field(default_factory=_turning)   # rotation | zoom | shift, in this order
+
+    # --- supervision ---
+    # given:    the pose of every training view is known; noise is added to the un-warp that undoes it.
+    # withheld: noise is added to the view as it comes, so the descent learns to return to the
+    #           usual pose of the training views. Labels are used in both cases.
+    pose: str = "given"
+    # Poses of the training views: spread around upright with this standard deviation (degrees
+    # of turn; the other kinds in the same share of their span), folded back at the span.
+    # 0 = evenly over the span.
+    spread: float = 0.0
+    # A control on what the network is shown: no input, noised, turned far or descended, lies
+    # further from upright than `reach` times the span of any kind (rotation, zoom, shift);
+    # noise that would is drawn again. 0 = no limit (the widest level then turns 90 degrees).
+    reach: float = 0.0
+    # The other control: this share of the noised inputs (exactly, in every batch) lies beyond the
+    # spans, the rest within them; noise is drawn again until it does. None = as the noise falls
+    # (about a fifth beyond with no reach). Needs reach 0 or above 1.
+    beyond: float | None = None
+
+    # --- noise levels, in units of each kind ---
+    levels: int = 10
+    wide: float = 1.0                 # the widest level: one unit (90 degrees of turn)
+    narrow: float = 2 / 90            # the narrowest: 2 degrees of turn
+
+    scale: int = 1                    # multiplies the network's channels and widths
+
+    # --- objective; the slope loss has weight 1 ---
+    classify: float = 1.0             # cross-entropy over the class energies at the noised un-warp
+    # Which noised un-warps the cross-entropy scores. all: every one, also those that leave the
+    # view beyond the spans (the training views themselves are always within them). inside: only
+    # those within the spans, so that no label reaches beyond the training range.
+    labels: str = "all"
+    # The same un-warp turned far the wrong way must cost more (weight). 0 = off.
+    contrast: float = 0.0
+    hard: int = 0                     # with contrast: far turns the model itself descends from, per step
+
+    # --- training ---
+    steps: int = 12000
+    batch: int = 256
+    lr: float = 1e-3                  # Adam
+    lr_ramp: int = 200                # steps over which the learning rate rises from zero
+    decay: bool = False               # the learning rate then falls to zero along a cosine
+    log_every: int = 200
+    checkpoint_every: int = 2000
+
+    # --- test-time descent, from the view as given ---
+    descent_steps: int = 3            # per level
+    rate: float = 1.0                 # a step is rate x sigma_k x slope
+    starts: int = 1                   # descents per view, from un-turns spread evenly round the circle
+    pick: str = "last"                # what picks among starts: the energy at the end on the narrowest level (last) or summed over all (sum)
+
+    # --- evaluation ---
+    eval_images: int = 1000           # images per test condition, balanced over classes
+    eval_batch: int = 1000            # views descended at once
+    close: float = 10.0               # a descent ended close if less than this is left over, in degrees of turn
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> "AnnealedConfig":
+        raw = dict(raw)
+        if raw.pop("cap", 0):                 # runs from before `reach` replaced it hold cap: 0
+            raise ValueError("annealed.cap was replaced by annealed.reach")
+        if "kinds" in raw:
+            raw["kinds"] = {name: WarpKind(**kind) for name, kind in raw["kinds"].items()}
+        return cls(**raw)             # an unknown key is a typo: let it raise
+
+
+@dataclass
 class Config:
     # --- identity ---
-    family: str = "linear"            # linear: which model the run trains
+    family: str = "linear"            # linear | annealed: which model the run trains
     name: str = "debug"
     seed: int = 0
 
@@ -168,6 +257,9 @@ class Config:
     model: ModelConfig = field(default_factory=ModelConfig)
     loss: LossConfig = field(default_factory=LossConfig)
     train: TrainConfig = field(default_factory=TrainConfig)
+
+    # --- the annealed model (family: annealed); the three sections above are then unused ---
+    annealed: AnnealedConfig = field(default_factory=AnnealedConfig)
 
     # --- io / hardware ---
     out_dir: str = "./experiments"
@@ -191,9 +283,11 @@ class Config:
             known["loss"] = LossConfig(**(known["loss"] or {}))
         if "train" in known:
             known["train"] = TrainConfig(**(known["train"] or {}))
+        if "annealed" in known:
+            known["annealed"] = AnnealedConfig.from_dict(known["annealed"] or {})
         cfg = cls(**known)
-        if cfg.family != "linear":
-            raise ValueError(f"family must be linear, got {cfg.family!r}")
+        if cfg.family not in ("linear", "annealed"):
+            raise ValueError(f"family must be linear or annealed, got {cfg.family!r}")
         cfg.extra.update(extra)
         return cfg
 
@@ -228,7 +322,7 @@ class Config:
 
 
 # --- when two configs describe the same run -------------------------------------------
-_READS = {"linear": ("data", "model", "loss", "train")}
+_READS = {"linear": ("data", "model", "loss", "train"), "annealed": ("data", "annealed")}
 
 
 def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
@@ -240,11 +334,20 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
     cfg.pop("out_dir", None)
     cfg.pop("group", None)
     reads = _READS[cfg["family"]]
-    for section in ("data", "model", "loss", "train"):
+    for section in ("data", "model", "loss", "train", "annealed"):
         if section not in reads:
             cfg.pop(section, None)
     if "train" in cfg and not epochs:
         cfg["train"].pop("epochs", None)
+    if "annealed" in cfg:
+        a = cfg["annealed"]
+        if not a.get("reach") and not a.get("cap"):       # runs from before `reach` replaced `cap` hold cap: 0
+            a.pop("reach", None)
+            a.pop("cap", None)
+        if a.get("labels", "all") == "all":               # runs from before `labels` scored every input
+            a.pop("labels", None)
+        if a.get("beyond") is None:
+            a.pop("beyond", None)
     return cfg
 
 
