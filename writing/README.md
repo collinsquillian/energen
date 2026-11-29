@@ -1,11 +1,11 @@
-# docs — all written deliverables for energen
+# writing — all written deliverables for energen
 
 One folder per document, one shared bibliography. Every document builds on its
 own with `latexmk` from inside its folder; output goes to that folder's `build/`
 (gitignored).
 
 ```
-docs/
+writing/
 ├── shared/
 │   └── references.bib     # the single bib for every document — add entries here
 ├── report/                # main NeurIPS-style paper (official neurips_2026.sty)
@@ -24,9 +24,9 @@ docs/
 ## Build
 
 ```bash
-cd docs/report    && latexmk -pdf main.tex        # -> docs/report/build/main.pdf
-cd docs/intention && latexmk -pdf intention.tex   # -> docs/intention/build/intention.pdf
-cd docs/midterm   && latexmk -pdf midterm.tex     # -> docs/midterm/build/midterm.pdf
+cd writing/report    && latexmk -pdf main.tex        # -> writing/report/build/main.pdf
+cd writing/intention && latexmk -pdf intention.tex   # -> writing/intention/build/intention.pdf
+cd writing/midterm   && latexmk -pdf midterm.tex     # -> writing/midterm/build/midterm.pdf
 ```
 
 Each `latexmkrc` adds `../shared/` to `BIBINPUTS`, so a document cites the shared

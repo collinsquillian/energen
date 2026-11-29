@@ -1,2 +1,13 @@
 \section{Discussion}
 \label{sec:conclusion}
+
+\todo{Conclusions from \Cref{tab:linear,tab:annealed}, once the full-length runs are in: how much of the accuracy inside the training range each model keeps outside it, and what less supervision costs.}
+
+\paragraph{Invariant Decisions, Changing Representations.}
+Neither model is trained to ignore the transformation. In the linear latent model the embedding of a view turns with the view, and in the annealed model the energy of a view changes with the hypothesis $u$. The decision becomes invariant only through inference: a descent over the transformation that ends where the view is explained best, and the class is read there. The two models differ in where the transformation acts. The linear latent model learns an embedding in which it acts linearly, which makes the blurred energy available in closed form (\Cref{eq:blur}). The annealed model applies it to the image and learns the coarse landscapes instead (\Cref{eq:slope}), which is what lets it take several kinds of change that do not commute.
+
+\paragraph{What the Models Are Given.}
+Less supervision is not no supervision. The linear latent model in its less supervised regime is still given the pairing of two views of one object, the generators of the action, the unit of change and, after training, $1{,}000$ labelled upright images. The annealed model is given the warp itself, so its consistent response to a transformed input is built in and not learned, and it is given the label of every training view in both regimes. With the pose withheld, what upright means comes only from the training views lying mostly near upright.
+
+\paragraph{Limitations.}
+All experiments are on MNIST, with three seeds per configuration and loss weights that were not tuned. The linear latent model is shown for rotation only, with fixed generators; learning the generators is left open. The annealed model covers the similarity transformations its warp can express and nothing else. A feed-forward classifier trained on the same views is not yet part of the comparison. \todo{Of the three questions of the introduction, this report addresses the first. The time to a decision against the angle (mental rotation), the robustness margins of the second question and the comparison with standard architectures and with Shepard's law of the third are open.}
