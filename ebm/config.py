@@ -8,6 +8,8 @@ A run is fully described by its config file. `family` names the model:
                levels (report, Section 3.4); section annealed
     cnn        a plain feed-forward classifier, the baseline of either model (ebm/cnn.py);
                section cnn, and the sections of the model it is compared with
+    rot3d      objects under 3D rotation: a latent that turns with the object, or the
+               feed-forward baseline on the same encoder (ebm/rot3d); section rot3d
 """
 from __future__ import annotations
 
@@ -269,9 +271,85 @@ class CnnConfig:
 
 
 @dataclass
+class Rot3dConfig:
+    """Objects under 3D rotation (family: rot3d): ModelNet10 objects drawn at any rotation.
+
+    Uses `data.root` (where the clouds are) and `data.split_seed` (which objects are held out)
+    and nothing else of the other sections. Angles are in degrees.
+    """
+    # latent: a latent that turns with the object, an energy head with levels, a descent over the rotation.
+    # flat:   a feed-forward classifier with the same encoder, latent size and head width.
+    model: str = "latent"
+
+    # --- pictures ---
+    canvas: int = 32                  # side of a view in pixels
+    points: int = 16384               # surface points per object the views are drawn from (65536 for 128 pixels)
+    fill: int = 3                     # a fine pixel shows the nearest point among fill x fill neighbours (5 where the cloud is thin)
+
+    # --- supervision ---
+    label_tilt: float = 30.0          # labels only for views tilted by at most this
+    # Poses, not labels, are also given for views up to this tilt: half of the views of a step are
+    # then labelled ones and half are these. At or below label_tilt: every view is labelled.
+    pose_tilt: float = 180.0
+    # The second view of a pair is a usual view (tilted by at most label_tilt); otherwise both are anywhere.
+    pair_usual: bool = False
+    # Weight of: a tilted view is read as the model itself reads the usual view of the same object.
+    # No label is used, but the poses of both views of a pair are. Needs pair_usual.
+    distill: float = 0.0
+
+    # --- network ---
+    scale: int = 2                    # multiplies the channels and widths
+    stem: int = 0                     # plain convolutions that halve the picture before the encoder's blocks
+    invariant: int = 16               # numbers of the latent that stay under a turn
+    vectors: int = 16                 # triples, which turn as vectors
+    matrices: int = 8                 # 3 x 3 blocks, which turn as matrices
+    decode: int = 32                  # side of the pictures the pair losses decode, pooled from the views
+
+    # --- noise levels (latent) ---
+    levels: int = 10
+    wide: float = 90.0
+    narrow: float = 2.0
+
+    # --- objective; the slope and class losses have weight 1 ---
+    # latent: two views of one object with the rotation between them. Each of: a view decoded from its
+    # latent, the latent of one turned to the other (times `match`), the other view decoded from that.
+    pairs: float = 1.0
+    match: float = 10.0
+    # flat: what the baseline is given besides the labels. contrast: the two views of a pair agree,
+    # against the other pairs. regress: where the top points, from the given poses.
+    contrast: float = 0.0
+    regress: float = 0.0
+    # latent: weight of the ranking of resting poses, as `contrast` with `hard` of the annealed model. At every step
+    # the model descends as in its test (`starts`, `descend_from`) from every view of the batch; where it comes to
+    # rest further than `far` degrees from standing, the energy there is to be above the energy at the answer.
+    rank: float = 0.0
+    far: float = 30.0
+
+    # --- training ---
+    steps: int = 12000
+    batch: int = 256
+    lr: float = 1e-3                  # Adam; rises over lr_ramp steps, then falls to zero along a cosine
+    lr_ramp: int = 200
+    ema: float = 0.0                  # decay of the averaged weights, which are then the model of the run; 0 = none
+    log_every: int = 500
+    checkpoint_every: int = 1000
+    eval_every: int = 0               # the test on held-out objects every so many steps, into metrics.jsonl (val_*); 0 = only at the end
+
+    # --- test ---
+    # The descent of a latent run's test: from `starts` fixed first hypotheses (1: the view as given; 6 or 14: poses
+    # spread over all tilts as well), from level `descend_from` on (0: the widest); the end with the lowest energy is read.
+    starts: int = 1
+    descend_from: int = 0
+    descent_steps: int = 3            # per level
+    eval_objects: int = 800           # objects per test, seen and held out
+    close: float = 10.0               # a descent found the pose if less than this tilt is left over
+    split_tilt: float | None = None   # the summary splits the tilts here; None = at label_tilt
+
+
+@dataclass
 class Config:
     # --- identity ---
-    family: str = "linear"            # linear | annealed | cnn: which model the run trains
+    family: str = "linear"            # linear | annealed | cnn | rot3d: which model the run trains
     name: str = "debug"
     seed: int = 0
 
@@ -288,6 +366,9 @@ class Config:
 
     # --- the plain CNN baseline (family: cnn) ---
     cnn: CnnConfig = field(default_factory=CnnConfig)
+
+    # --- objects under 3D rotation (family: rot3d) ---
+    rot3d: Rot3dConfig = field(default_factory=Rot3dConfig)
 
     # --- io / hardware ---
     out_dir: str = "./experiments"
@@ -315,9 +396,11 @@ class Config:
             known["annealed"] = AnnealedConfig.from_dict(known["annealed"] or {})
         if "cnn" in known:
             known["cnn"] = CnnConfig(**(known["cnn"] or {}))
+        if "rot3d" in known:
+            known["rot3d"] = Rot3dConfig(**(known["rot3d"] or {}))
         cfg = cls(**known)
-        if cfg.family not in ("linear", "annealed", "cnn"):
-            raise ValueError(f"family must be linear, annealed or cnn, got {cfg.family!r}")
+        if cfg.family not in ("linear", "annealed", "cnn", "rot3d"):
+            raise ValueError(f"family must be linear, annealed, cnn or rot3d, got {cfg.family!r}")
         cfg.extra.update(extra)
         return cfg
 
@@ -352,7 +435,7 @@ class Config:
 
 
 # --- when two configs describe the same run -------------------------------------------
-_READS = {"linear": ("data", "model", "loss", "train"), "annealed": ("data", "annealed")}
+_READS = {"linear": ("data", "model", "loss", "train"), "annealed": ("data", "annealed"), "rot3d": ("rot3d",)}
 
 
 def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
@@ -366,7 +449,7 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
     views = (cfg.get("cnn") or {}).get("views")
     reads = _READS.get(cfg["family"]) or (("data", "annealed", "cnn") if views == "annealed"
                                           else ("data", "model", "loss", "train", "cnn"))
-    for section in ("data", "model", "loss", "train", "annealed", "cnn"):
+    for section in ("data", "model", "loss", "train", "annealed", "cnn", "rot3d"):
         if section not in reads:
             cfg.pop(section, None)
     if "train" in cfg and not epochs:
@@ -380,6 +463,16 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             a.pop("labels", None)
         if a.get("beyond") is None:
             a.pop("beyond", None)
+    if "rot3d" in cfg:
+        r = cfg["rot3d"]
+        r.pop("eval_every", None)                         # how often the test is looked at, not what is trained
+        if not r.get("rank"):                             # runs from before the ranking of resting poses had none
+            r.pop("rank", None)
+            r.pop("far", None)
+        if r.get("starts", 1) == 1:                       # runs from before descended from the view as given ...
+            r.pop("starts", None)
+        if not r.get("descend_from"):                     # ... through every level
+            r.pop("descend_from", None)
     if "cnn" in cfg and cfg["cnn"].get("train_on") != "inputs":
         cfg["cnn"].pop("outside", None)                   # runs from before it was added lack it
     return cfg

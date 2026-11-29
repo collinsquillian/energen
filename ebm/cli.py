@@ -8,6 +8,8 @@
 A config's `family` picks the model: `linear` (configs/linear_*.yaml),
 `annealed` (configs/annealed_*.yaml) or `cnn`, the plain CNN baseline of either
 (configs/cnn_*.yaml). `train`, `eval` and `report` work for all three.
+`rot3d` (configs/rot3d_*.yaml) is objects under 3D rotation: `data`, `train` and `report`;
+a run is evaluated at the end of its training.
 """
 from __future__ import annotations
 
@@ -33,6 +35,11 @@ def data(args: argparse.Namespace) -> None:
     cfg = Config.from_yaml(args.config)
     fetched = fetch(cfg.data.dataset, cfg.data.root)
     print(f"{cfg.data.dataset} under {cfg.data.root}: {'downloaded' if fetched else 'already there'}")
+    if cfg.family == "rot3d":                                 # the meshes become clouds of points; numpy only
+        from .rot3d import prep
+        made = prep.prepare(cfg.data.root, max(cfg.rot3d.points, args.points))
+        print(f"clouds of surface points: {'made' if made else 'already there'}")
+        return
     try:
         from .data import build_data
     except (ImportError, OSError) as e:                       # a torch library that fails to load raises either
@@ -65,9 +72,9 @@ def train(args: argparse.Namespace) -> None:
         cfg.train.epochs = args.epochs
 
     if args.steps is not None:
-        cfg.annealed.steps = args.steps
+        cfg.annealed.steps = cfg.rot3d.steps = args.steps
     if args.images is not None:
-        cfg.data.eval_images = cfg.annealed.eval_images = args.images
+        cfg.data.eval_images = cfg.annealed.eval_images = cfg.rot3d.eval_objects = args.images
 
     utils.seed_everything(cfg.seed)
     device = utils.pick_device(cfg.device)
@@ -79,6 +86,9 @@ def train(args: argparse.Namespace) -> None:
     elif cfg.family == "cnn":
         from .cnn import train as fit_cnn
         fit_cnn(cfg, device, log)
+    elif cfg.family == "rot3d":
+        from .rot3d.train import train as fit_rot3d
+        fit_rot3d(cfg, device, log)
     else:
         fit(cfg, device, log)
 
@@ -100,6 +110,8 @@ def evaluate(args: argparse.Namespace) -> None:
         if cfg.family == "cnn":
             evaluate_cnn(args, run, cfg)
             continue
+        if cfg.family == "rot3d":
+            raise SystemExit(f"{run.path}: a rot3d run is evaluated at the end of its training (eval_val.csv, result.json, poses.html)")
         if args.references:
             cfg.model.readout.references = args.references
         if args.full:
@@ -186,6 +198,7 @@ def main(argv: list[str] | None = None) -> None:
     d = sub.add_parser("data", help="download the dataset a config names and draw a sanity figure")
     d.add_argument("--config", required=True)
     d.add_argument("--no-figure", action="store_true")
+    d.add_argument("--points", type=int, default=65536, help="rot3d: surface points per object, at least (enough for views of 128 pixels)")
     d.set_defaults(func=data)
 
     t = sub.add_parser("train", help="train one seed of a config; resumes an existing run of it")
@@ -197,8 +210,8 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE",
                    help="set a field of the config by its dotted name, e.g. loss.land=10 (repeatable); for sweeps, with --name")
     t.add_argument("--epochs", type=int, help="override train.epochs, e.g. to extend a finished run")
-    t.add_argument("--steps", type=int, help="override annealed.steps")
-    t.add_argument("--images", type=int, help="validation images instead of the config's, for a quick check")
+    t.add_argument("--steps", type=int, help="override annealed.steps or rot3d.steps")
+    t.add_argument("--images", type=int, help="validation images (rot3d: objects) instead of the config's, for a quick check")
     t.set_defaults(func=train)
 
     e = sub.add_parser("eval", help="evaluate a run's selected checkpoint on a held-out probe")

@@ -23,7 +23,8 @@ def report(runs: list[Run], split: str, out: str | Path = "results",
 
     Runs of the linear model and of the annealed model are reported separately:
     their records hold different things. A plain CNN baseline (family: cnn) is reported
-    with the model whose views it was trained and scored on.
+    with the model whose views it was trained and scored on. Runs on objects under 3D
+    rotation (family: rot3d) have a table of their own, from the records of held-out objects.
     """
     out = Path(out)
 
@@ -32,7 +33,9 @@ def report(runs: list[Run], split: str, out: str | Path = "results",
         return cfg["cnn"]["views"] if cfg.get("family") == "cnn" else cfg.get("family", "linear")
 
     linear, annealed = [r for r in runs if family(r) == "linear"], [r for r in runs if family(r) == "annealed"]
+    rot3d = [r for r in runs if family(r) == "rot3d" and r.eval_path("val").exists()]
     written = (_linear(linear, split, out) if linear else []) + (_annealed(annealed, split, out) if annealed else [])
+    written += _rot3d(rot3d, out) if rot3d else []
 
     if paper is not None:
         for path in written:
@@ -75,3 +78,17 @@ def _annealed(runs: list[Run], split: str, out: Path) -> list[Path]:
     return [plots.annealed_by_value(records[records.starts == records.starts.min()],
                                     out / "figures" / f"annealed_{split}.pdf"),
             tables.annealed_table(records, out / "tables" / f"annealed_{split}.tex")]
+
+
+def _rot3d(runs: list[Run], out: Path) -> list[Path]:
+    import json
+
+    from . import tables
+
+    records = pd.concat([r.eval("val").assign(run=r.name, seed=r.seed) for r in runs], ignore_index=True)
+    ends = []                                                 # where the blind descent ends (latent runs): result.json
+    for r in runs:
+        found = json.loads((r.path / "result.json").read_text()).get("ends") if (r.path / "result.json").exists() else None
+        if found:
+            ends.append({"run": r.name, "seed": r.seed, **{k: found["all"][k]["share"] / 100 for k in ("stand", "side", "down")}})
+    return tables.rot3d_table(records, pd.DataFrame(ends, columns=["run", "seed", "stand", "side", "down"]), out / "tables" / "rot3d_val.tex")

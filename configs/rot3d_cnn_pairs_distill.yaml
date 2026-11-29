@@ -1,0 +1,53 @@
+# Feed-forward baseline 2 with the model's self-training loss: the reading of the usual view of a pair is the
+# target for the other view. The reference for rot3d_latent_distill.
+# This file: views of 32 pixels.
+family: rot3d
+name: rot3d_cnn_pairs_distill
+seed: 0
+device: auto
+out_dir: ./experiments
+group: rot3d/baselines       # the folder under out_dir the run is kept in
+
+data:
+  dataset: modelnet10
+  root: ./data
+  split_seed: 0
+
+rot3d:
+  model: flat
+  canvas: 32
+  points: 16384
+  fill: 3
+  stem: 0
+  label_tilt: 30.0
+  pose_tilt: 180.0
+  pair_usual: true
+  distill: 1.0
+  scale: 2
+  invariant: 32           # the latent of the large run: 32 numbers that stay, 32 triples, 16 blocks
+  vectors: 32
+  matrices: 16
+  decode: 32
+  levels: 10
+  wide: 90.0
+  narrow: 2.0
+  pairs: 1.0
+  match: 10.0
+  contrast: 1.0
+  regress: 1.0
+  rank: 0.0               # latent: weight of the ranking of resting poses (ends of its own descents further than `far` from standing cost more than the answer)
+  far: 30.0
+  steps: 24000
+  batch: 256
+  lr: 0.001
+  lr_ramp: 200
+  ema: 0.999
+  log_every: 500
+  checkpoint_every: 1000
+  eval_every: 0           # the test on held-out objects every so many steps (metrics.jsonl); 0 = only at the end
+  starts: 1               # the test of a latent run: fixed first hypotheses (1 = the view as given; 6, 14), the end of lowest energy is read
+  descend_from: 0         # and the first level it descends at (0 = the widest)
+  descent_steps: 3
+  eval_objects: 800
+  close: 10.0
+  split_tilt: null
