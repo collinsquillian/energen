@@ -81,19 +81,19 @@ Besides the prediction, we also read out the trajectory $t^{(k)}$, namely the nu
 		\addlinespace
 		$\mathcal{L}_{\text{trans}}$ latent transport
 		& $\lVert \rho(t)f_\theta(x_a)-f_\theta(x_b)\rVert^2$; compares two encodings
-		& $f_\theta$; $A_i$ when learned
+		& $f_\theta$
 		& $g_\psi$
 		& Fits the action against the encoder's geometry, so its errors are its own. Admits a constant encoder; never used alone. \\
 		\addlinespace
 		$\mathcal{L}_{\text{pred}}$ prediction
 		& $\lVert g_\psi(\rho(t)f_\theta(x_a))-x_b\rVert^2$; encode, change, decode, compare to the next view
-		& $f_\theta$, $g_\psi$; $A_i$ when learned
+		& $f_\theta$, $g_\psi$
 		& --
 		& Makes the square commute in pixels; ties all parts together and rules out collapse. \\
 		\midrule
 		$\mathcal{L}_{\text{land}}$ landscape
 		& cross-entropy between a target $q$ over explanations of $x$ and the Boltzmann distribution of $\Egy$, \Cref{eq:land}
-		& $f_\theta$, $\beta$; $c_y$ at rung 1; $A_i$ when learned
+		& $f_\theta$, $\beta$, $c_y$
 		& $g_\psi$
 		& Minimum at the true explanation, raised at every competitor; gives test-time descent its meaning. \\
 		\bottomrule
@@ -113,10 +113,10 @@ None of the three losses above raises the energy of \emph{wrong} explanations. A
   p(t,r\mid x) \;=\; \frac{e^{-\beta\,\Egy(x,t,r)}}{\sum_{(t',r')\in\mathcal{C}(x)} e^{-\beta\,\Egy(x,t',r')}},
   \label{eq:land}
 \end{equation}
-where $\beta$ is a learned inverse temperature. Since \Cref{eq:readout} only compares energies, their scale is otherwise unconstrained and $\beta$ fixes it. The target is where supervision enters. When the true explanation is known, $q$ is one-hot at $(t^\star,r^\star)$ and \Cref{eq:land} reduces to $-\log p(t^\star,r^\star\mid x)$, the negative log-likelihood loss of \citet{lecun2006tutorial} with the partition sum restricted to the candidate set. \Cref{sec:ladder} replaces the one-hot target by one that the model constructs itself. The gradient of the loss with respect to the energy of each candidate is $\beta\,(p-q)$: an explanation is pushed down where the target puts more mass than the model, and pulled up where the model puts more mass than the target. With a one-hot target these are the familiar two terms, the true energy pushed down with weight one and every competitor pulled up with its Boltzmann weight. Competitors that currently explain the image almost as well as the truth are therefore raised the most, and once $p$ matches $q$ the gradient vanishes. The loss shapes the \emph{ordering} of energies, which is what descent reads out, and leaves the square losses to determine their values. Unlike the latent transport loss, it does not admit a collapsed encoder, since a constant embedding assigns the same energy to every reference.
+where $\beta$ is a learned inverse temperature. Since \Cref{eq:readout} only compares energies, their scale is otherwise unconstrained and $\beta$ fixes it. The target is where supervision enters. When the true explanation is known, $q$ is one-hot at $(t^\star,r^\star)$ and \Cref{eq:land} reduces to $-\log p(t^\star,r^\star\mid x)$, the negative log-likelihood loss of \citet{lecun2006tutorial} with the partition sum restricted to the candidate set. \Cref{sec:ladder} describes the regime in which no true explanation is given and this loss is dropped. The gradient of the loss with respect to the energy of each candidate is $\beta\,(q-p)$, so that under gradient descent an explanation is pushed down where the target puts more mass than the model, and pulled up where the model puts more mass than the target. With a one-hot target these are the familiar two terms, the true energy pushed down with weight one and every competitor pulled up with its Boltzmann weight. Competitors that currently explain the image almost as well as the truth are therefore raised the most, and once $p$ matches $q$ the gradient vanishes. The loss shapes the \emph{ordering} of energies, which is what descent reads out, and leaves the square losses to determine their values. Unlike the latent transport loss, it does not admit a collapsed encoder, since a constant embedding assigns the same energy to every reference.
 
 \paragraph{Candidate Explanations.}
-In the supervised setting, the reference of object $y$ is a learned prototype $c_y\in\R^D$, which plays the role of the embedding of the object in its canonical state, and the true transformation $t^\star=-\varphi$ is the one that undoes the given state. The candidate set is the product of all prototypes with a regular grid of transformations, $\mathcal{C}(x)=\{(t_j,c_{y'})\}$, so that a wrong object at the right transformation and the right object at a wrong transformation both act as competitors. The loss thus raises barriers in both directions of \Cref{fig:landscape}: between the manifolds of different objects and along the manifold of a single object. Evaluating the energy at a hypothesized $t_j$ requires only the action $\rho(t_j)$ and no image in that state, so the grid covers the full range of transformations that inference may visit at test time rather than the range seen during training. This is what allows the landscape to be shaped at held-out states. Because $\rho$ is smooth in $t$, the energy between grid points interpolates its values on the grid, and the descent of \Cref{eq:descent} can start anywhere. Each prototype is pulled towards the canonicalized embeddings $\rho(-\varphi)f_\theta(x)$ of its own class and pushed away from those of the other classes. The pull-down term alone would make $c_y$ the mean of the canonicalized embeddings of class $y$, which is the reference that the lower rungs of \Cref{sec:ladder} compute without labels.
+In the supervised setting, the reference of object $y$ is a learned prototype $c_y\in\R^D$, which plays the role of the embedding of the object in its canonical state, and the true transformation $t^\star=-\varphi$ is the one that undoes the given state. The candidate set is the product of all prototypes with a regular grid of transformations, $\mathcal{C}(x)=\{(t_j,c_{y'})\}$, so that a wrong object at the right transformation and the right object at a wrong transformation both act as competitors. The loss thus raises barriers in both directions of \Cref{fig:landscape}: between the manifolds of different objects and along the manifold of a single object. Evaluating the energy at a hypothesized $t_j$ requires only the action $\rho(t_j)$ and no image in that state, so the grid covers the full range of transformations that inference may visit at test time rather than the range seen during training. This is what allows the landscape to be shaped at held-out states. Because $\rho$ is smooth in $t$, the energy between grid points interpolates its values on the grid, and the descent of \Cref{eq:descent} can start anywhere. Each prototype is pulled towards the canonicalized embeddings $\rho(-\varphi)f_\theta(x)$ of its own class and pushed away from those of the other classes. The pull-down term alone would make $c_y$ the mean of the canonicalized embeddings of class $y$.
 
 \paragraph{Training Objective.}
 The full objective is a weighted sum of the four losses,
@@ -124,75 +124,73 @@ The full objective is a weighted sum of the four losses,
   \mathcal{L} \;=\; \mathcal{L}_{\text{pred}} + \lambda_{\text{auto}}\,\mathcal{L}_{\text{auto}} + \lambda_{\text{trans}}\,\mathcal{L}_{\text{trans}} + \lambda_{\text{land}}\,\mathcal{L}_{\text{land}},
   \label{eq:objective}
 \end{equation}
-computed on a minibatch of view pairs $(x_a,x_b)$ with states $\varphi_a$ and $\varphi_b$. The subscripts of a transformation say where it leads: $t_{ab}$ takes view $a$ to view $b$, and $t_a=-\varphi_a$ and $t_b=-\varphi_b$ take each view back to the canonical state. For changes that commute, $t_{ab}=\varphi_b-\varphi_a=t_a-t_b$. The three square losses see the pair and the known change $t_{ab}$ between its views; the landscape loss sees each view separately, together with its label and state, so that the true explanations of the two views are $(t_a,c_y)$ and $(t_b,c_y)$. The parameters each loss updates are listed in \Cref{tab:signals}. The landscape loss never sees the decoder, and at test time the decoder is not used either, so the quantity that descent minimizes is exactly the quantity that \Cref{eq:land} has shaped. The square losses, in turn, make the minimum of that quantity meaningful: they guarantee that at the true explanation the energy is zero, and that the embedding the energy is computed on still contains the state of the object. \todo{weights $\lambda$ and grid resolution, once fixed in \Cref{sec:experiments}}
+computed on a minibatch of view pairs $(x_a,x_b)$ with states $\varphi_a$ and $\varphi_b$. The subscripts of a transformation say where it leads: $t_{ab}$ takes view $a$ to view $b$, and $t_a=-\varphi_a$ and $t_b=-\varphi_b$ take each view back to the canonical state. For changes that commute, $t_{ab}=\varphi_b-\varphi_a=t_a-t_b$. The three square losses see the pair and the known change $t_{ab}$ between its views; the landscape loss sees each view separately, together with its label and state, so that the true explanations of the two views are $(t_a,c_y)$ and $(t_b,c_y)$. The parameters each loss updates are listed in \Cref{tab:signals}. The landscape loss never sees the decoder, and at test time the decoder is not used either, so the quantity that descent minimizes is exactly the quantity that \Cref{eq:land} has shaped. The square losses, in turn, make the minimum of that quantity meaningful: they guarantee that at the true explanation the energy is zero, and that the embedding the energy is computed on still contains the state of the object. All weights $\lambda$ are one and untuned.
+
+\paragraph{Descent on a Blurred Energy.}
+The descent of \Cref{eq:descent} starts at $t^{(0)}=0$ and follows the local slope, so it reaches the true explanation only if no barrier lies on the way. Along the manifold of one object the energy is a sum of cosines of $t$, one for every frequency at which the action turns a part of the embedding, and for a view far from its canonical state the fast parts put dips between the start and the minimum. We therefore descend from coarse to fine. Let $\Egy^{\sigma}$ be the energy averaged over a Gaussian cloud of transformations of width $\sigma$ around $t$. Because the action is linear and its generators are known, the average has a closed form,
+\begin{equation}
+  \Egy^{\sigma}(x,t,r) \,=\, \mathbb{E}_{\varepsilon\sim\mathcal{N}(0,\sigma^2 I)}\,\Egy(x,t+\varepsilon,r)
+  \,=\, \lVert z\rVert^2 + \lVert r\rVert^2 - 2\,r^{\top}\rho(t)\,D_\sigma\,z,
+  \quad D_\sigma = e^{\frac{\sigma^2}{2}\sum_i A_i^2},
+  \label{eq:blur}
+\end{equation}
+with $z=f_\theta(x)$. For a rotation, $D_\sigma$ scales the part of the embedding that turns at frequency $m$ by $e^{-\sigma^2m^2/2}$ and leaves the invariant part as it is. A wide blur thus keeps only the slowly turning parts, whose energy has a single valley around the circle. The descent runs on $\Egy^{\sigma}$ for $\sigma=90^\circ,45^\circ,\dots$, halving the width five times, and at last on the energy itself. Every level starts where the previous one ended and takes no step longer than its own width. The blur costs no further pass through the encoder, and it is used at test time only: training shapes the energy itself.
 
 
-\subsection{A Ladder of Supervision}
+\subsection{Learning with Less Supervision}
 \label{sec:ladder}
 
-The formulation of \Cref{sec:inference,sec:learning} assumed three kinds of knowledge: (i) the label and the state of each training image, which fix the true explanation $(t^\star,r^\star)$ and the candidate set $\mathcal{C}(x)$; (ii) the change $t_{ab}$ within a pair; and (iii) the generators $A_i$ and their number $n$. Rung~2 withholds (i) and (ii), and rung~3 also (iii) (\Cref{tab:rungs}). The energy, the losses and the inference stay the same. What changes is where their arguments come from.
+The formulation of \Cref{sec:inference,sec:learning} assumed two kinds of knowledge about the data: (i) the label and the state of each training view, which fix its true explanation $(t^\star,r^\star)$, and (ii) the change $t_{ab}$ between the two views of a pair. In the \emph{less supervised} regime the model trains without both. A training pair is still two views of one object, and the generators of the action are still given. The energy and the inference are unchanged.
 
-\begin{table}[!htb]
-  \centering
-  \footnotesize
-  \caption{\textbf{The ladder of supervision.} Rung~2 replaces supervision about the data by quantities inferred from streams. Rung~3 also learns the structure of change and adds translation, which does not commute. Grey entries are unchanged from the rung to their left.}
-  \label{tab:rungs}
-  \setlength{\tabcolsep}{5pt}
-  \renewcommand{\arraystretch}{1.15}
-  \newcommand{\same}[1]{\textcolor{black!50}{#1}}
-  \begin{tabular}{>{\raggedright\arraybackslash}p{0.18\linewidth}
-                  >{\raggedright\arraybackslash}p{0.20\linewidth}
-                  >{\raggedright\arraybackslash}p{0.29\linewidth}
-                  >{\raggedright\arraybackslash}p{0.23\linewidth}}
-    \toprule
-    & \textbf{Rung 1} & \textbf{Rung 2} & \textbf{Rung 3} \\
-    \quad in one line & everything given; rotation only & no supervision about the data; streams; more kinds of change & no knowledge about the structure of change \\
-    \midrule
-    \multicolumn{4}{l}{\textsc{Supervision about the data}} \\[1pt]
-    \cmidrule(r){1-1}\cmidrule(lr){2-4}
-    \quad object label $y$          & given            & stream index, softened by the model's own posterior, \Cref{eq:soft-target} & \same{as rung 2} \\
-    \quad absolute state $\varphi$  & given            & chained steps, centred on the mode of the stream & chained as a product $R_k$, centred on the mode \\
-    \quad relative change $t_{ab}$ & given           & inferred per neighbouring pair, \Cref{eq:step} & inferred per pair, sparse \\
-    \quad views paired by           & one image, two sampled states & adjacent frames of a stream; distant frames through the chain & \same{as rung 2} \\
-    \addlinespace[8pt]
-    \multicolumn{4}{l}{\textsc{Knowledge about the structure of change}} \\[1pt]
-    \cmidrule(r){1-1}\cmidrule(lr){2-4}
-    \quad generators                & fixed            & \same{fixed}          & dictionary $\{A_i\}$ learned, unit norm \\
-    \quad kinds of change           & rotation, $n=1$  & rotation, zoom, brightness, $n=3$; commuting & $+$\,translation, non-commuting; $n$ unknown, discovered \\
-    \addlinespace[8pt]
-    \multicolumn{4}{l}{\textsc{Training}} \\[1pt]
-    \cmidrule(r){1-1}\cmidrule(lr){2-4}
-    \quad reference $r$             & prototype $c_y$  & stream mean $\bar z_s$ & \same{as rung 2} \\
-    \quad target $q$ in $\mathcal{L}_{\text{land}}$ & one-hot at $(-\varphi,c_y)$ & own stream, blended with the model's posterior & \same{as rung 2} \\
-    \quad competitors               & $(t_j,c_{y'})$ grid & $(t_j,\bar z_{s'})$ grid & $(t,\bar z_{s'})$, $t$ sampled \\
-    \addlinespace[8pt]
-    \multicolumn{4}{l}{\textsc{What must emerge}} \\[1pt]
-    \cmidrule(r){1-1}\cmidrule(lr){2-4}
-    & equivariance; extrapolation to held-out states & the canonical view, from the distribution of states; classes, as streams that assimilate & the change itself; the vocabulary of changes and its size; composition of changes that do not commute \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\paragraph{Rung 1: Everything Given.}
-A training pair $(x_a,x_b)$ is one image under two sampled states $\varphi_a$ and $\varphi_b$, so the change $t_{ab}$ is exact, and each view carries its label $y$ and its state. The action is a fixed rotation generator, $n=1$, the reference of class $y$ is a learned prototype $c_y\in\R^D$, and the target of \Cref{eq:land} is one-hot at $(t_a,c_y)$ for view $a$ and at $(t_b,c_y)$ for view $b$. This rung tests whether the square commutes and the landscape extrapolates to held-out states.
-
-\paragraph{Rung 2: Streams Instead of Labels.}
-Each stream $x_0,\dots,x_K$ shows one object under rotation, zoom and brightness, which commute, so $\rho(s)\rho(t)=\rho(s+t)$ for the fixed generators. We demand only that neighbouring frames differ by a small change and that the most frequent state is the canonical one. The change between neighbours is inferred by the descent of \Cref{eq:descent} from $t=0$, applied to a pair of encodings,
+\paragraph{Inferring the Change.}
+The model infers the change of every pair itself, in the image. It is the candidate change after which the first view, transported and decoded, looks most like the second,
 \begin{equation}
-  \hat t_{k-1,k} \;=\; \arg\min_t\,\big\lVert \rho(t)\,z_{k-1} - z_k \big\rVert^2 ,
+  \hat t_{ab} \;=\; \arg\min_{t_j}\ \big\lVert g_\psi\big(\rho(t_j)\,f_\theta(x_a)\big) - x_b \big\rVert^2 ,
+  \qquad
+  t_{ab} \;=\; \frac{u}{\bar t}\;\hat t_{ab},
   \label{eq:step}
 \end{equation}
-where the small step keeps the search in the right minimum. Chaining gives $T_k=\sum_{i\le k}\hat t_{i-1,i}$, and centring on the mode $\bar T$ of the stream gives the state $\varphi_k=T_k-\bar T$ and $t_k=-\varphi_k$. Distant pairs with $t_{km}=T_m-T_k$ join the square losses, which trains the square at large changes and exposes drift in the chain as transport error. The label is replaced by the stream, whose reference is the mean canonicalized encoding $\bar z_s=\operatorname{mean}_k\rho(-\varphi_k)z_k$, a moving average without gradient. Streams of one class should come to share a landscape, so the target of \Cref{eq:land} is soft. For a frame $x$ of stream $s$,
+where $t_j$ runs over the same grid of candidates as before and the minimum is refined between candidates by the parabola through the best candidate and its two neighbours. No gradient passes through this choice. The three square losses of \Cref{tab:signals} are then computed with $t_{ab}$ in place of the given change.
+
+\paragraph{The Unit of Change.}
+Nothing in the square losses fixes how large a change is, and ``nothing changed'', $\hat t_{ab}=0$ for every pair, is a solution the model can settle in. The model is therefore given one number, the \emph{unit} $u$: the typical size of a change between two views, as a root mean square. The inferred changes are scaled so that their running root mean square $\bar t$ equals $u$ (\Cref{eq:step}). The direction of a change is not fixed by anything either. A model that counts every counter-clockwise turn as clockwise satisfies the same objective, so we score its inferred transformations up to this sign.
+
+\paragraph{Classes after Training.}
+The landscape loss needs the label and the state of a view, so it is dropped, $\lambda_{\text{land}}=0$, and with it the prototypes. Every embedding is scaled to a fixed length, so that the transport loss cannot be lowered by shrinking the embeddings, and the learning rate rises linearly over the first third of an epoch. Labels enter after training only. The references of \Cref{eq:readout} are the embeddings $r_i=f_\theta(x_i)$ of $1{,}000$ labelled training images shown upright, $100$ per class, and a test view is given the label of the reference that explains it with the lowest energy after the descent. What the model is given in this regime is thus the pairing of views, the generators, the unit $u$ and, after training, $1{,}000$ labelled upright images, where the supervised regime uses the label and the state of all $55{,}000$.
+
+\subsection{Annealed Energies over Explicit Transformations}
+\label{sec:annealed}
+
+The linear latent model rests on two assumptions. The action on the embedding must be linear with generators that are known, and the blurred energy of \Cref{eq:blur} exists in closed form only because of that. Both become demanding once several kinds of change act together and do not commute, as a rotation, a zoom and a shift do. Our second model keeps recognition as energy minimization over a transformation and gives up the latent action. The transformation is applied to the image explicitly, and the blurred landscapes are learned.
+
+\paragraph{An Energy of the Un-Warped Image.}
+Let $W(u)$ resample an image under a similarity transformation of the image plane with parameters $u=(\text{angle},\ \log\text{zoom},\ \text{shift}_x,\ \text{shift}_y)$. A view $x$ is an upright image warped by an unknown pose, and $W(u)\,x$ is the view \emph{un-warped} by a hypothesis $u$. The energy is a network $h_\theta$ that sees the un-warped image and returns one energy per class $c$,
 \begin{equation}
-  q(t_j,\bar z_{s'}\mid x) \;=\; \Big[(1-\alpha)\,\mathbb{1}[s'=s] \;+\; \alpha\,\tilde p(s'\mid x)\Big]\;\mathbb{1}\big[t_j=t^\star_{s'}(x)\big],
-  \label{eq:soft-target}
+  \Egy^{k}(x,u,c) \;=\; \big[h_\theta\big(W(u)\,x,\;k\big)\big]_c ,
+  \qquad
+  F_\theta^{k}(x,u) \;=\; -\log\sum_{c} e^{-\Egy^{k}(x,u,c)} ,
+  \label{eq:annealed}
 \end{equation}
-where $t^\star_{s'}(x)=\arg\min_j\Egy(x,t_j,\bar z_{s'})$, $\tilde p(s'\mid x)\propto\exp\big(-\tilde\beta\,\Egy(x,t^\star_{s'}(x),\bar z_{s'})\big)$ is the model's own posterior at a sharper $\tilde\beta>\beta$, and $\alpha$ ramps from $0$ to $1$. Since the gradient of \Cref{eq:land} is $\beta\,(p-q)$, a reference that explains a frame as well as its own stream is no longer pushed away, and the own-stream term prevents collapse into a single reference.
+where $k$ indexes a noise level introduced below and $F_\theta^{k}$ is the energy of the view being \emph{any} class. Recognition is again $(\hat c,\hat u)=\arg\min_{c,u}\Egy(x,u,c)$, with $u$ in the role of $t$ and the class in the role of the reference $r$ in \Cref{eq:readout}. Three things differ from the linear model. The hypothesis acts on what the network sees through a resampling, so the energy is a non-linear function of $u$ for which no closed form exists. There is no decoder. And there is no embedding in which the transformation is represented: the only quantity that carries the pose is $u$ itself, and that the model responds consistently to a transformed input is built in by the warp, as in spatial transformers and canonicalization \citep{jaderberg2015spatial, kaba2023canonicalization}, where the linear model learns it. What the two models share is that the network is not trained to ignore the pose. Its energy changes with $u$, and the decision becomes invariant through the descent.
 
-A training step first computes steps, states, references and target with the weights frozen, then takes a gradient step on $\theta$, $\psi$ and $\beta$ with these frozen. This is exact for the transport loss, which is the objective of \Cref{eq:step} at its minimizer, and a stop-gradient for the other losses, which treat inferred quantities as rung~1 treats given ones. On a fresh network $\hat t=0$ is a serviceable start, and the landscape loss is weighted in once the transport loss has dropped. \todo{ramps of $\alpha$ and $\lambda_{\text{land}}$, value of $\tilde\beta$}
+\paragraph{Annealed Landscapes.}
+In place of the closed-form blur we learn one landscape per width, following the energy diffusion of \citet{du2024ired}. The parameters are counted in units of each kind of change ($90^\circ$ of rotation, a zoom by $1.5$, a shift of $4$ pixels), so that one width serves all kinds, and the widths $\sigma_1>\dots>\sigma_K$ fall geometrically from $1$ to $2/90$ of a unit over $K=10$ levels. For a training view whose correct un-warp $u^\star$ is known, we draw a level $k$ and noise $\varepsilon\sim\mathcal{N}(0,I)$, move the correct un-warp to $\tilde u=u^\star+\sigma_k\varepsilon$, and train the slope of the any-class energy there to equal the noise,
+\begin{equation}
+  \mathcal{L}_{\text{slope}} \;=\; \big\lVert \partial_u F_\theta^{k}(x,\tilde u) - \varepsilon \big\rVert^2 ,
+  \qquad \tilde u = u^\star+\sigma_k\,\varepsilon .
+  \label{eq:slope}
+\end{equation}
+This is denoising score matching \citep{vincent2011connection, song2019generative} on the parameters of the warp. At its optimum the slope at $\tilde u$ is the mean noise that leads there, so that a step of $-\sigma_k\,\partial_uF_\theta^{k}$ points from anywhere in the cloud of width $\sigma_k$ back to the answer. The level-$k$ landscape plays the role of $\Egy^{\sigma}$ in \Cref{eq:blur}: a wide level has one broad valley that can be entered from far away, and a narrow level resolves the answer. The difference is that the linear model averages a given energy, while here every level is learned from where its noise puts the un-warp.
 
-\paragraph{Rung 3: Learning the Dictionary.}
-Rung~3 learns $n$ generators $A_i\in\R^{D\times D}$, with $n$ larger than the number of kinds of change present, and adds translation, which commutes with neither rotation nor zoom. Four parts of the trainer change. \emph{Bookkeeping:} the chain becomes a product $R_k=\rho(\hat t_{k-1,k})R_{k-1}$, pairs are related by $R_mR_k^{-1}$, frames are canonicalized by $R_cR_k^{-1}$ with $c$ the frame at the mode, and the square losses take these matrices in place of $\rho(t)$. Coordinates for the mode and the landscape target come from projecting $\log R$ onto the span of the $A_i$, whose residual measures how far the dictionary is from closing under commutators. \emph{Vocabulary:} unit Frobenius norm fixes the scale $t$ could trade against $A_i$, and an $\ell_1$ penalty $\lambda_{\text{sp}}\lVert t\rVert_1$ in \Cref{eq:step} leaves generators unused when others suffice; those still in use give the discovered $n$. The gradient of $\rho(t)$ with respect to $A_i$ is proportional to $t_i$, so a penalty active while all steps are near zero would freeze the dictionary, and $\lambda_{\text{sp}}$ ramps in after the transport loss has dropped. \emph{Candidates:} a grid over $n$ coefficients grows exponentially, so $\mathcal{C}(x)$ holds the target and sampled transformations. \emph{Identifiability:} only sharing and sparsity constrain the $A_i$, so their alignment with the true kinds of change is a result, not an assumption. \todo{$n$, $\lambda_{\text{sp}}$ and its ramp, number of sampled candidates}
+Two further terms shape the same energies. A cross-entropy $\mathcal{L}_{\text{cls}}$ over the class energies $-\Egy^{k}(x,\tilde u,\cdot)$ makes the true class the lowest at the noised un-warp, on every level. And since \Cref{eq:slope} trains a narrow level only close to the answer, nothing yet prevents a low energy far from it, which is where a descent that went wrong ends. A contrastive term therefore turns the noised un-warp far the wrong way, by more than $3\sigma_k$ and up to the rest of the circle, and requires this $\tilde u^{-}$ to cost more,
+\begin{equation}
+  \mathcal{L}_{\text{far}} \;=\; \operatorname{softplus}\!\big(F_\theta^{k}(x,\tilde u) - F_\theta^{k}(x,\tilde u^{-})\big),
+  \label{eq:far}
+\end{equation}
+on all levels narrow enough to have a far side. In addition, as in \citet{du2024ired}, $64$ answers per step are turned far round and descended by the model itself, one step per level, and each end that is still far enters \Cref{eq:far} as a further $\tilde u^{-}$. The objective is $\mathcal{L}_{\text{slope}}+\mathcal{L}_{\text{cls}}+\mathcal{L}_{\text{far}}$ with all weights one.
 
-\paragraph{Datasets.}
-Rung~1 uses rotated MNIST \citep{lecun1998gradient}, padded to $32\times32$, with training states from $[-60^\circ,60^\circ]$ and test states from the full circle, split into interpolation and extrapolation, and Fashion-MNIST \citep{xiao2017fashion} as a harder second dataset. Rungs~2 and~3 use small-step random walks over the same images whose states peak at upright. Since the mode defines the canonical view, a skewed variant tests whether the resulting rotated reference still assimilates with the upright streams of its class. COIL-100 \citep{nene1996coil}, 100 objects on a turntable at $5^\circ$ steps, provides natural streams.
+\paragraph{Inference.}
+The descent starts from the view as given, $u^{(0)}=0$, and passes through the levels from the widest to the narrowest. On level $k$ it takes three steps $u\leftarrow u-\sigma_k\,\partial_uF_\theta^{k}(x,u)$, each of which jumps to where that level places the answer. The prediction is the class with the lowest energy at the end, on the narrowest level, $\hat c=\arg\min_c \Egy^{K}(x,\hat u,c)$. Optionally the descent is run from four starts, un-turned by $0^\circ$, $90^\circ$, $180^\circ$ and $270^\circ$, and the end with the lowest any-class energy summed over the levels is kept. As a reference for what the descent adds we also read the class from the widest level at $u=0$ without any step, which is one feed-forward pass of the same network (\emph{no descent}).
+
+\paragraph{Withholding the Pose.}
+The supervised regime of this model uses the label and the pose of every training view, the latter through $u^\star$. Its less supervised regime keeps the label and withholds the pose. The noise is added to the view as it comes, $\tilde u=\sigma_k\varepsilon$, so that the descent learns to bring a view back to the pose in which objects of its kind were shown. This defines an answer only if the training views share a usual pose. We therefore draw their poses from a Gaussian around upright with a standard deviation of $20^\circ$ of rotation, and of the same share of the span for zoom and shift, as for objects that are mostly seen upright. A turn counts as far in \Cref{eq:far} only beyond twice the span of the training poses, since any smaller turn could lead to another training view. The labels remain: in this regime the model is told what an object is and not how it is posed.

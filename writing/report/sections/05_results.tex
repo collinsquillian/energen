@@ -1,2 +1,47 @@
 \section{Results}
 \label{sec:results}
+
+% Tables and figures of this section are written by
+%   uv run energen report --runs linear_supervised linear_less_supervised annealed_supervised annealed_less_supervised --paper writing/report
+% from the records of the runs; regenerate them rather than edit numbers.
+
+\subsection{Linear Latent Model}
+\label{sec:results-linear}
+
+\todo{text, once the full-length runs of \texttt{configs/linear\_*.yaml} are in (\texttt{scripts/submit\_paper.sh})}
+
+\begin{table}[!htb]
+  \centering
+  \footnotesize
+  \caption{\textbf{Linear latent model, rotated MNIST.} Accuracy in percent on test views at trained angles (\emph{Seen}, within $\pm60^\circ$) and at angles outside the training range (\emph{Extrap.}), mean and standard deviation over seeds. \emph{Grid readout} takes the lowest energy over all candidate rotations and references, \emph{Descent} is the inference of \Cref{eq:descent} on the blurred energy of \Cref{eq:blur}. The row marked \emph{exemplars} reads the supervised model against $1{,}000$ embedded exemplars instead of its trained prototypes.}
+  \label{tab:linear}
+  \IfFileExists{tables/accuracy_test.tex}{\input{tables/accuracy_test}}{\todo{tables/accuracy\_test.tex}}
+\end{table}
+
+\begin{figure}[!htb]
+  \centering
+  \IfFileExists{figures/accuracy_test.pdf}{\includegraphics[width=\linewidth]{figures/accuracy_test.pdf}}{\todo{figures/accuracy\_test.pdf}}
+  \caption{\textbf{Linear latent model: accuracy against the rotation of the test view.} Mean over seeds, the band is one standard deviation. The shaded range is the training range.}
+  \label{fig:linear}
+\end{figure}
+
+\subsection{Annealed Model}
+\label{sec:results-annealed}
+
+\todo{text, once the full-length runs of \texttt{configs/annealed\_*.yaml} are in (\texttt{scripts/submit\_paper.sh})}
+
+\begin{table}[!htb]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \caption{\textbf{Annealed model, MNIST under rotation, zoom and shift.} Accuracy in percent on test views inside and outside the training spans, over all test conditions (mean and standard deviation over seeds) and for each kind of change that is swept (mean). \emph{No descent} reads the class from the widest level on the view as given.}
+  \label{tab:annealed}
+  \IfFileExists{tables/annealed_test.tex}{\input{tables/annealed_test}}{\todo{tables/annealed\_test.tex}}
+\end{table}
+
+\begin{figure}[!htb]
+  \centering
+  \IfFileExists{figures/annealed_test.pdf}{\includegraphics[width=\linewidth]{figures/annealed_test.pdf}}{\todo{figures/annealed\_test.pdf}}
+  \caption{\textbf{Annealed model: accuracy against the value of the swept kind of change.} One descent per view (solid) and no descent (dashed); mean over seeds, the band is one standard deviation. The shaded range is the span of the training views.}
+  \label{fig:annealed}
+\end{figure}
