@@ -1,6 +1,7 @@
 """Colour images (CIFAR-10) go through every family as grey ones do, with three channels."""
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import logging
@@ -10,8 +11,10 @@ import pytest
 import torch
 import torch.nn.functional as F
 
+import test_annealed
+import test_cnn
 import test_training
-from ebm import fetch
+from ebm import annealed, cnn, fetch
 from ebm.data import build_data, load_images, sources
 from ebm.data.sources import image_channels
 from ebm.model import build_model, compute_losses
@@ -52,6 +55,15 @@ def test_the_linear_model_reads_and_draws_colour(cifar, tmp_path):
     assert torch.isfinite(compute_losses(model, batch, cfg.loss).total(cfg.loss))
     torch.manual_seed(0)
     assert train_linear(cfg, torch.device("cpu"), LOG).eval("val").n.sum() > 0
+
+
+def test_the_annealed_model_and_the_baselines_train_on_colour(cifar, tmp_path):
+    cfg = as_cifar(test_annealed.tiny(tmp_path / "a"))
+    net, warp, _ = annealed.build(cfg, torch.device("cpu"))
+    assert net.features[0].in_channels == 3
+    assert test_annealed.fit(cfg).eval("val").n.sum() > 0
+    for base in (test_cnn.tiny_annealed(tmp_path / "b"), test_cnn.tiny_linear(tmp_path / "c")):
+        assert test_cnn.fit(as_cifar(base)).eval("val").n.sum() > 0
 
 
 def test_an_archive_dataset_is_fetched_whole_and_once(tmp_path, monkeypatch):

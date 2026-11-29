@@ -22,13 +22,14 @@ def report(runs: list[Run], split: str, out: str | Path = "results",
     """Write every figure and table for these runs into out/; optionally copy them into the paper.
 
     Runs of the linear model and of the annealed model are reported separately:
-    their records hold different things.
+    their records hold different things. A plain CNN baseline (family: cnn) is reported
+    with the model whose views it was trained and scored on.
     """
     out = Path(out)
 
     def family(r: Run) -> str:
         cfg = r.read_config()
-        return cfg.get("family", "linear")
+        return cfg["cnn"]["views"] if cfg.get("family") == "cnn" else cfg.get("family", "linear")
 
     linear, annealed = [r for r in runs if family(r) == "linear"], [r for r in runs if family(r) == "annealed"]
     written = (_linear(linear, split, out) if linear else []) + (_annealed(annealed, split, out) if annealed else [])

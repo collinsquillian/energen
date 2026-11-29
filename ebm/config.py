@@ -6,6 +6,8 @@ A run is fully described by its config file. `family` names the model:
                sections data, model, loss, train
     annealed   an energy over the parameters of a warp, learned at several noise
                levels (report, Section 3.4); section annealed
+    cnn        a plain feed-forward classifier, the baseline of either model (ebm/cnn.py);
+               section cnn, and the sections of the model it is compared with
 """
 from __future__ import annotations
 
@@ -244,9 +246,32 @@ class AnnealedConfig:
 
 
 @dataclass
+class CnnConfig:
+    """The plain CNN baseline (family: cnn). Everything else it reads from the sections of the
+    model it is compared with, so that network size, views and training budget are that model's.
+
+    views:    annealed  the annealed model's network, views and test conditions (section annealed)
+              linear    the linear model's encoder, training pairs and probes (sections data, model, train)
+    train_on: spans     training views as the model's
+              tested    training poses over the whole tested range of every kind (annealed views only):
+                        a classifier that has seen every pose; inside / outside still refer to the spans
+              inputs    what the annealed network is shown: its views un-warped by the answer plus the
+                        noise of a random level (annealed views only); see `outside`
+    outside:  what an input beyond the spans brings (train_on: inputs)
+              drop      nothing: only inputs within the spans are trained on, with their labels
+              pose      its pose, no label: every input teaches the pose left over (a second head),
+                        labels come only with inputs within the spans
+              label     its label, as every input within the spans
+    """
+    views: str = "annealed"           # annealed | linear
+    train_on: str = "spans"           # spans | tested | inputs
+    outside: str = "label"            # drop | pose | label
+
+
+@dataclass
 class Config:
     # --- identity ---
-    family: str = "linear"            # linear | annealed: which model the run trains
+    family: str = "linear"            # linear | annealed | cnn: which model the run trains
     name: str = "debug"
     seed: int = 0
 
@@ -260,6 +285,9 @@ class Config:
 
     # --- the annealed model (family: annealed); the three sections above are then unused ---
     annealed: AnnealedConfig = field(default_factory=AnnealedConfig)
+
+    # --- the plain CNN baseline (family: cnn) ---
+    cnn: CnnConfig = field(default_factory=CnnConfig)
 
     # --- io / hardware ---
     out_dir: str = "./experiments"
@@ -285,9 +313,11 @@ class Config:
             known["train"] = TrainConfig(**(known["train"] or {}))
         if "annealed" in known:
             known["annealed"] = AnnealedConfig.from_dict(known["annealed"] or {})
+        if "cnn" in known:
+            known["cnn"] = CnnConfig(**(known["cnn"] or {}))
         cfg = cls(**known)
-        if cfg.family not in ("linear", "annealed"):
-            raise ValueError(f"family must be linear or annealed, got {cfg.family!r}")
+        if cfg.family not in ("linear", "annealed", "cnn"):
+            raise ValueError(f"family must be linear, annealed or cnn, got {cfg.family!r}")
         cfg.extra.update(extra)
         return cfg
 
@@ -333,8 +363,10 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
     cfg.pop("device", None)
     cfg.pop("out_dir", None)
     cfg.pop("group", None)
-    reads = _READS[cfg["family"]]
-    for section in ("data", "model", "loss", "train", "annealed"):
+    views = (cfg.get("cnn") or {}).get("views")
+    reads = _READS.get(cfg["family"]) or (("data", "annealed", "cnn") if views == "annealed"
+                                          else ("data", "model", "loss", "train", "cnn"))
+    for section in ("data", "model", "loss", "train", "annealed", "cnn"):
         if section not in reads:
             cfg.pop(section, None)
     if "train" in cfg and not epochs:
@@ -348,6 +380,8 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             a.pop("labels", None)
         if a.get("beyond") is None:
             a.pop("beyond", None)
+    if "cnn" in cfg and cfg["cnn"].get("train_on") != "inputs":
+        cfg["cnn"].pop("outside", None)                   # runs from before it was added lack it
     return cfg
 
 
