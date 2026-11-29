@@ -5,7 +5,8 @@ memory per user), and its compute nodes can load torch but may have no
 internet. So fetching is kept apart from everything else: this module needs
 only the standard library, and leaves the files where torchvision looks for
 them: <root>/<folder>/raw/ for the MNIST-like sets, <root>/cifar-10-batches-py/ for
-CIFAR-10 (one archive, unpacked). Checksums are torchvision's; https mirrors come first,
+CIFAR-10 (one archive, unpacked), <root>/ModelNet10/ for the meshes of ModelNet10. Checksums are torchvision's
+(ModelNet10: of the archive as downloaded on 2026-11-27); https mirrors come first,
 since a cluster may block plain http. Where Python cannot download (old certificates,
 a proxy it does not know), curl is tried.
 
@@ -45,6 +46,11 @@ ARCHIVES = {
                 ["data_batch_1", "data_batch_2", "data_batch_3", "data_batch_4", "data_batch_5", "test_batch",
                  "batches.meta"]),
 }
+# ModelNet10 (family rot3d): 4,899 meshes of ten classes. It unpacks to ModelNet10/ModelNet10/<class>/{train,test}/*.off;
+# ebm/rot3d/prep.py turns the meshes into clouds of surface points.
+ARCHIVES["modelnet10"] = ("ModelNet10", ["https://3dvision.princeton.edu/projects/2014/3DShapeNets/",
+                                         "http://3dvision.princeton.edu/projects/2014/3DShapeNets/"], "ModelNet10.zip",
+                          "18f4c73879802c35aa6178f8e773a99e", ["ModelNet10/chair/train/chair_0001.off", "ModelNet10/toilet/test/toilet_0444.off"])
 NAMES = sorted(SOURCES) + sorted(ARCHIVES)
 
 
