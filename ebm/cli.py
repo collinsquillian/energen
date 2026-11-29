@@ -5,8 +5,9 @@
     uv run energen eval   --run linear_supervised                    final numbers on the test split
     uv run energen report --runs linear_supervised                   figures and tables
 
-A config's `family` picks the model: `linear` (configs/linear_*.yaml) or
-`annealed` (configs/annealed_*.yaml). `train`, `eval` and `report` work for both.
+A config's `family` picks the model: `linear` (configs/linear_*.yaml),
+`annealed` (configs/annealed_*.yaml) or `cnn`, the plain CNN baseline of either
+(configs/cnn_*.yaml). `train`, `eval` and `report` work for all three.
 """
 from __future__ import annotations
 
@@ -75,6 +76,9 @@ def train(args: argparse.Namespace) -> None:
     if cfg.family == "annealed":
         from .annealed import train as fit_annealed
         fit_annealed(cfg, device, log)
+    elif cfg.family == "cnn":
+        from .cnn import train as fit_cnn
+        fit_cnn(cfg, device, log)
     else:
         fit(cfg, device, log)
 
@@ -92,6 +96,9 @@ def evaluate(args: argparse.Namespace) -> None:
         cfg = Config.from_yaml(run.config_path)
         if cfg.family == "annealed":
             evaluate_annealed(args, run, cfg)
+            continue
+        if cfg.family == "cnn":
+            evaluate_cnn(args, run, cfg)
             continue
         if args.references:
             cfg.model.readout.references = args.references
@@ -133,6 +140,33 @@ def evaluate_annealed(args: argparse.Namespace, run, cfg: Config) -> None:
     run.write_eval(args.split + (f"_starts{a.starts}{a.pick}" if a.starts > 1 else ""), records)
     print(f"{run.path} (step {step}) on {args.split}, {a.starts} start(s), inside / outside the training spans:")
     print(annealed.show(annealed.summary(records)))
+
+
+def evaluate_cnn(args: argparse.Namespace, run, cfg: Config) -> None:
+    """The plain CNN baseline on the views its model is scored on: the final model (annealed
+    views) or the selected checkpoint (linear views)."""
+    from . import cnn, utils
+
+    if args.full:
+        cfg.data.eval_images, cfg.annealed.eval_images = None, 10 ** 9
+    elif args.images is not None:
+        cfg.data.eval_images = cfg.annealed.eval_images = args.images
+    device = utils.pick_device(args.device or cfg.device)
+    model = cnn.Classifier(cfg).to(device)
+    which = "last" if cfg.cnn.views == "annealed" else args.checkpoint
+    step = utils.load_checkpoint(run.checkpoint(which), model)["step"]
+    model.eval()
+    if cfg.cnn.views == "annealed":
+        from .annealed import probe_images
+        records = cnn.evaluate_annealed(model, cfg, probe_images(cfg, args.split, device), args.split, step)
+        shown = "inside / outside the training spans:\n" + cnn.show_annealed(records)
+    else:
+        from .data import build_data
+        from .results import aggregate
+        records = cnn.evaluate_linear(model, build_data(cfg, device).probes[args.split], args.split, step)
+        shown = "\n" + aggregate(records, ["tag"])[["tag", "n", "accuracy"]].to_string(index=False)
+    run.write_eval(args.split, records)
+    print(f"{run.path} (plain CNN, {which}.pt, step {step}) on {args.split}, {shown}")
 
 
 def report(args: argparse.Namespace) -> None:

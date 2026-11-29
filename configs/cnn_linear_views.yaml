@@ -1,0 +1,49 @@
+# Plain CNN baseline for the linear latent model on MNIST: the linear model's encoder
+# (channels 32, 64, 128 to 72 dims) and one layer to the classes, read as a classifier of
+# the view as it is. Trained with labels by cross-entropy on both views of every training
+# pair of the linear model (rotations of -60 to 60 degrees in steps of 10), for its budget
+# (30 epochs), with best.pt picked on in-range validation accuracy as the supervised linear
+# model's is, and scored on its probes (every 5 degrees round the circle). The fields below
+# are those of configs/linear_supervised.yaml that the baseline reads; a test checks they match.
+family: cnn
+name: cnn_linear_views
+seed: 0
+
+cnn:
+  views: linear               # annealed | linear: whose network, views and test conditions
+
+data:
+  dataset: mnist              # mnist | fashion_mnist | kmnist
+  root: ./data
+  canvas: 32                  # 28x28 zero-padded to 32x32
+  mask: circular              # circular | none; the same disc on every view
+  samples: 2
+  smooth: 0.5
+  val_size: 5000              # stratified hold-out from the official 60k train set
+  split_seed: 0               # separate from `seed`: all runs share one split
+  batch_size: 128             # pairs: 256 views a step
+  train_states:
+    rotation: {range: [[-60, 60]], step: 10}
+  eval_states:
+    rotation: {range: [[-180, 180]], step: 5}
+  eval_images: 2000           # images per probe, stratified; null = all
+  eval_batch_size: 512
+
+model:                        # only the encoder is built
+  latent:
+    invariant: 8
+    frequencies: [1, 2, 3, 4, 5, 6, 7, 8]
+    copies: 4                 # 72 dims
+  channels: [32, 64, 128]     # one stride-2 convolution each: 32 -> 16 -> 8 -> 4
+
+train:
+  epochs: 30
+  lr: 1.0e-3                  # Adam
+  lr_ramp: 0
+  log_every: 50               # steps between lines in metrics.jsonl
+  eval_every: 1               # epochs between validations; last.pt is written every epoch
+  select_on: direct           # direct: best.pt on in-range validation accuracy | last: no selection
+
+out_dir: ./experiments
+group: mnist/baselines       # the folder under out_dir the run is kept in
+device: auto                  # auto | mps | cuda | cpu
