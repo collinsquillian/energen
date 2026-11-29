@@ -181,6 +181,46 @@ def evaluate_cnn(args: argparse.Namespace, run, cfg: Config) -> None:
     print(f"{run.path} (plain CNN, {which}.pt, step {step}) on {args.split}, {shown}")
 
 
+def vlm(args: argparse.Namespace) -> None:
+    """Ask a vision-language model for the class of the test views of the 3D runs. Started again, it asks only what is left."""
+    from . import utils
+    from .rot3d.vlm import ask
+
+    cfg = Config.from_yaml(args.config)
+    if cfg.family != "vlm":
+        raise SystemExit(f"{args.config}: family is {cfg.family}, not vlm")
+    for k in ("name", "device", "out_dir"):
+        v = getattr(args, k)
+        if v is not None:
+            setattr(cfg, k, v)
+    if args.images is not None:
+        cfg.rot3d.eval_objects = args.images
+    if args.views is not None:
+        cfg.vlm.views = args.views
+    log = utils.get_logger(cfg.run_dir)
+    log.info(f"run='{cfg.name}' family={cfg.family} model={cfg.vlm.model} dataset={cfg.data.dataset}")
+    ask(cfg, utils.pick_device(cfg.device), log)
+
+
+def clip(args: argparse.Namespace) -> None:
+    """Read the class of the test views of the 3D runs from CLIP's features: zero-shot, or by a linear layer on them."""
+    from . import utils
+    from .rot3d.clip import run
+
+    cfg = Config.from_yaml(args.config)
+    if cfg.family != "clip":
+        raise SystemExit(f"{args.config}: family is {cfg.family}, not clip")
+    for k in ("name", "seed", "device", "out_dir"):
+        v = getattr(args, k)
+        if v is not None:
+            setattr(cfg, k, v)
+    if args.images is not None:
+        cfg.rot3d.eval_objects = args.images
+    log = utils.get_logger(cfg.run_dir)
+    log.info(f"run='{cfg.name}' family={cfg.family} model={cfg.clip.arch} dataset={cfg.data.dataset}")
+    run(cfg, utils.pick_device(cfg.device), log)
+
+
 def report(args: argparse.Namespace) -> None:
     """Remake every figure and table for the named runs from the records they wrote."""
     from .results import find_runs, report as write
@@ -227,6 +267,24 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("--device")
     e.add_argument("--out-dir", default="./experiments")
     e.set_defaults(func=evaluate)
+
+    q = sub.add_parser("vlm", help="ask a vision-language model for the class of the test views of the 3D runs (needs ANTHROPIC_API_KEY)")
+    q.add_argument("--config", required=True)
+    q.add_argument("--name")
+    q.add_argument("--device", help="where the views are drawn")
+    q.add_argument("--out-dir")
+    q.add_argument("--images", type=int, help="held-out objects instead of the config's, for a quick check")
+    q.add_argument("--views", type=int, help="views asked instead of the config's (a first part of its draw: asked for more later, the run keeps these)")
+    q.set_defaults(func=vlm)
+
+    c = sub.add_parser("clip", help="read the class of the test views of the 3D runs from CLIP's features (downloads its weights once)")
+    c.add_argument("--config", required=True)
+    c.add_argument("--name")
+    c.add_argument("--seed", type=int)
+    c.add_argument("--device")
+    c.add_argument("--out-dir")
+    c.add_argument("--images", type=int, help="held-out objects instead of the config's, for a quick check")
+    c.set_defaults(func=clip)
 
     r = sub.add_parser("report", help="remake figures and tables from the records of the named runs")
     r.add_argument("--runs", nargs="+", required=True)

@@ -1,0 +1,35 @@
+# A vision-language model on the test of the 3D runs, with labels near upright as the trained runs have them:
+# Claude Opus 5.5 is first shown three labelled upright views of training objects of every class (the same
+# thirty in every request), then a view of 128 pixels of a held-out object, and asked which of the ten classes
+# it sees. Nothing is trained. Without the examples: configs/vlm_opus_rot3d_128.yaml. Run on a machine with the clouds and a key:
+#   ANTHROPIC_API_KEY=... uv run energen vlm --config configs/vlm_opus_rot3d_128_examples.yaml
+family: vlm
+name: vlm_opus_rot3d_128_examples
+seed: 0
+device: auto
+out_dir: ./experiments
+group: rot3d                 # the folder under out_dir the run is kept in: beside the 3D runs it is compared with
+
+data:
+  dataset: modelnet10
+  root: ./data
+  split_seed: 0
+
+rot3d:                    # the pictures and the test of configs/rot3d_*_128.yaml
+  canvas: 128
+  points: 65536
+  fill: 5
+  label_tilt: 30.0        # no label is used: where the summary splits the tilts
+  eval_objects: 800
+
+vlm:
+  model: claude-opus-5-5
+  effort: medium          # the model's own default; it may reason before it answers
+  max_tokens: 2048
+  examples: 3             # labelled upright views of training objects, per class, before the picture in question
+  examples_prompt: "Each of the following {n} pictures shows one 3D object, drawn in grey on a black background and standing upright. The name of the object comes before its picture."
+  prompt: "This last picture shows one more object, drawn the same way. It may be shown in any orientation, for example lying on a side or upside down. Which of these is it: {classes}?"
+  upscale: 1              # the picture as the trained models see it
+  views: 2000             # of the 31,122 views of the test, drawn at random over all of them (the price of this model)
+  batch: 5000
+  poll: 30.0
