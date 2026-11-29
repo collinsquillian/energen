@@ -1,0 +1,76 @@
+# The share ablation: configs/annealed_supervised_reach2x.yaml
+# with 2.5% (6 of the 256 of a batch) of the noised inputs of every batch beyond the spans (within the reach), the
+# rest within them; as the noise falls about 20% lie beyond.
+# One point of the share curve, denser below 20%: no matched CNN (it reads the same at every share).
+# Sensitivity of the annealed model to what it is shown: configs/annealed_supervised.yaml with
+# no input of the network (noised, turned far or descended) further from upright than
+# 2 x the span of each kind (120 degrees, zoom 1/1.69 to 1.69, shift 6 px).
+# The views and everything else are as there. Without a limit (reach 0) the widest level turns
+# about 10% of the inputs beyond 60 degrees and 1.5% beyond 135.
+family: annealed
+name: annealed_supervised_reach2x_beyond2_5
+seed: 0
+device: auto                  # auto -> cuda > mps > cpu
+out_dir: ./experiments        # the run goes to <out_dir>/<group>/<name>/seed<seed>/
+group: mnist/beyond           # the folder under out_dir the run is kept in
+
+data:                         # only the fields below are read by the annealed model
+  dataset: mnist
+  root: ./data
+  canvas: 32
+  mask: circular
+  samples: 2                  # every pixel of a view is the mean of 2 x 2 points
+  smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
+  val_size: 5000
+  split_seed: 0
+
+annealed:
+  # The kinds of change. span: training views lie within +-span (zoom: between 1/span and
+  # span). unit: noise of width sigma moves the kind by sigma units. test: the values the
+  # evaluation sweeps, one kind at a time, the others drawn within their spans.
+  kinds:
+    rotation:                 # degrees
+      span: 60
+      unit: 90
+      test: [-180, -165, -150, -135, -120, -105, -90, -75, -60, -45, -30, -15,
+             0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165]
+    zoom:                     # a factor
+      span: 1.3
+      unit: 1.5
+      test: [0.55, 0.65, 0.7692307692307692, 0.88, 1.0, 1.14, 1.3, 1.4, 1.5]
+    shift:                    # pixels, both directions; the test moves the view sideways
+      span: 3
+      unit: 4
+      test: [-6.0, -4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5, 6.0]
+
+  pose: given                 # given | withheld
+  spread: 0                   # degrees; 0 = training poses evenly over the spans
+  reach: 2                    # differs: spans; no input of the network lies further from upright
+  beyond: 0.025               # differs: share of noised inputs beyond the spans, exactly, in every batch
+
+  levels: 10                  # noise widths, in units, falling geometrically
+  wide: 1.0                   #   from one unit (90 degrees of turn)
+  narrow: 0.022222222222222223    # to 2 degrees
+  scale: 2                    # network width: 64, 128, 256 channels, 512 hidden units
+
+  classify: 1.0               # weight of the class cross-entropy; the slope loss has weight 1
+  labels: inside              # all | inside: the noised un-warps the class loss scores; inside = only those within the spans
+  contrast: 1.0               # weight of: the same un-warp turned far the wrong way costs more
+  hard: 64                    # far turns per step the model descends from itself
+
+  steps: 36000
+  batch: 256
+  lr: 1.0e-3                  # Adam
+  lr_ramp: 200
+  decay: true                 # cosine to zero
+  log_every: 200
+  checkpoint_every: 2000
+
+  descent_steps: 3            # per level, from the view as given
+  rate: 1.0
+  starts: 1                   # `energen eval --starts 4 --pick sum` reads from four starts round the circle
+  pick: last
+
+  eval_images: 1000           # per test condition
+  eval_batch: 1000            # views descended at once
+  close: 10                   # degrees

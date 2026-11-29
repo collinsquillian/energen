@@ -15,8 +15,8 @@ from ebm.annealed import (Net, Uprights, Warp, any_class, conditions, descend, d
                           left_over, levels, slope, summary, toward, training_losses)
 from ebm.cli import main
 from ebm.config import AnnealedConfig, Config, DataConfig, WarpKind
-from ebm.data import BaseImages, Renderer, Rotation, disc_mask
-from ebm.results import Run, find_runs
+from ebm.data import BaseImages, Renderer, Rotation, disc_mask, sources
+from ebm.results import Run, find_runs, report
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = logging.getLogger("test")
@@ -370,6 +370,26 @@ def test_commands_run_end_to_end(official, tmp_path, monkeypatch):
     inside = one[one.inside]
     assert rows[1].split(" & ")[3] == f"{100 * inside.correct.sum() / inside.n.sum():.1f}"
     assert (tmp_path / "results/figures/annealed_test.pdf").stat().st_size > 500
+
+
+REACH = ("1x", "1_125x", "1_25x", "1_375x", "1_5x", "1_625x", "1_75x", "1_875x", "2x", "2_5x")    # the reach curve
+SHARE = ("0", "1", "2_5", "5", "10", "15", "50")                                                 # the share curve, per cent, at reach 2
+
+
+@pytest.mark.parametrize("name", ["annealed_supervised", "annealed_less_supervised",
+                                  *(f"annealed_supervised_reach{r}" for r in REACH),
+                                  *(f"annealed_supervised_reach2x_beyond{p}" for p in SHARE)])
+def test_yaml_spells_out_the_defaults(name):
+    cfg = Config.from_yaml(ROOT / f"configs/{name}.yaml")
+    assert cfg.family == "annealed" and cfg.data == DataConfig()
+    spelled, default = cfg.annealed, AnnealedConfig()
+    differs = {f for f in vars(default) if getattr(spelled, f) != getattr(default, f)}
+    assert differs == ({"kinds", "scale", "contrast", "hard", "steps", "decay", "labels"} | ({"pose", "spread"} if "less" in name else set())
+                       | ({"reach"} if "reach" in name else set()) | ({"beyond"} if "beyond" in name else set()))
+    if "reach" in name:                                                       # the name says what the run is
+        assert spelled.reach == float(name.split("reach")[1].split("x")[0].replace("_", "."))
+    if "beyond" in name:
+        assert spelled.beyond == float(name.split("beyond")[1].replace("_", ".")) / 100
 
 
 def test_build_refuses_a_config_it_cannot_run(tmp_path):
