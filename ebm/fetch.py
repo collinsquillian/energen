@@ -5,15 +5,17 @@ memory per user), and its compute nodes can load torch but may have no
 internet. So fetching is kept apart from everything else: this module needs
 only the standard library, and leaves the files where torchvision looks for
 them: <root>/<folder>/raw/ for the MNIST-like sets, <root>/cifar-10-batches-py/ for
-CIFAR-10 (one archive, unpacked), <root>/ModelNet10/ for the meshes of ModelNet10. Checksums are torchvision's
+CIFAR-10 (one archive, unpacked), <root>/stl10_binary/ for STL-10 (its labelled images only),
+<root>/ModelNet10/ for the meshes of ModelNet10. Checksums are torchvision's
 (ModelNet10: of the archive as downloaded on 2026-11-27); https mirrors come first,
 since a cluster may block plain http. Where Python cannot download (old certificates,
-a proxy it does not know), curl is tried.
+a proxy it does not know), curl is tried. A download is written to disk piece by piece:
+the archive of STL-10 holds 2.6 GB, more than a login node may give one user in memory.
 
 Run as a script, it needs nothing but Python, not even this package, so a login node
 that cannot load torch can fetch every dataset:
 
-    python -I ebm/fetch.py --root ./data mnist fashion_mnist kmnist cifar10
+    python -I ebm/fetch.py --root ./data mnist fashion_mnist kmnist cifar10 stl10
 """
 from __future__ import annotations
 
@@ -51,21 +53,35 @@ ARCHIVES = {
 ARCHIVES["modelnet10"] = ("ModelNet10", ["https://3dvision.princeton.edu/projects/2014/3DShapeNets/",
                                          "http://3dvision.princeton.edu/projects/2014/3DShapeNets/"], "ModelNet10.zip",
                           "18f4c73879802c35aa6178f8e773a99e", ["ModelNet10/chair/train/chair_0001.off", "ModelNet10/toilet/test/toilet_0444.off"])
+# STL-10: photos of ten classes at 96 x 96, 500 labelled training and 800 test images a class. The archive also
+# holds 100,000 images without labels (2.6 GB unpacked), which nothing here reads: they are not unpacked.
+ARCHIVES["stl10"] = ("stl10_binary", ["https://ai.stanford.edu/~acoates/stl10/", "http://ai.stanford.edu/~acoates/stl10/"],
+                     "stl10_binary.tar.gz", "91f7769df0f17e558f3565bffb0c7dfb",
+                     ["train_X.bin", "train_y.bin", "test_X.bin", "test_y.bin"])
+LEFT_PACKED = {"stl10": ("unlabeled_X.bin",)}                     # members of an archive that stay in it
 NAMES = sorted(SOURCES) + sorted(ARCHIVES)
 
 
-def _download(url: str) -> bytes:
-    """The bytes at url: by urllib, else by curl."""
+def _download(url: str, to: Path) -> None:
+    """The file at url, written to `to` piece by piece: by urllib, else by curl."""
     try:
-        with urllib.request.urlopen(url, timeout=60) as response:
-            return response.read()
+        with urllib.request.urlopen(url, timeout=60) as response, open(to, "wb") as out:
+            shutil.copyfileobj(response, out, 1 << 20)
     except OSError as e:                                           # URLError is one
         if shutil.which("curl") is None:
             raise
-        done = subprocess.run(["curl", "-fsSL", "--max-time", "1800", url], capture_output=True)
+        done = subprocess.run(["curl", "-fsSL", "--max-time", "3600", "-o", str(to), url], capture_output=True)
         if done.returncode:
             raise OSError(f"{e}; curl: {done.stderr.decode(errors='replace').strip()}") from e
-        return done.stdout
+
+
+def _md5(path: Path) -> str:
+    """The checksum of a file, read piece by piece."""
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for piece in iter(lambda: f.read(1 << 20), b""):
+            h.update(piece)
+    return h.hexdigest()
 
 
 def _where(name: str, root: str | Path) -> tuple[Path, list[str]]:
@@ -83,19 +99,18 @@ def present(name: str, root: str | Path) -> bool:
 
 def _get(mirrors: list[str], name: str, md5: str, archive: Path) -> None:
     """archive, from the first mirror whose copy has the checksum; written whole or not at all."""
-    if archive.exists() and hashlib.md5(archive.read_bytes()).hexdigest() == md5:
+    if archive.exists() and _md5(archive) == md5:
         return
-    errors = []
+    errors, part = [], archive.with_name(archive.name + ".part")
     for mirror in mirrors:
         try:
-            blob = _download(mirror + name)
-            if hashlib.md5(blob).hexdigest() != md5:
+            _download(mirror + name, part)
+            if _md5(part) != md5:
                 raise OSError("checksum does not match")
         except OSError as e:                                      # URLError is one
             errors.append(f"{mirror}: {e}")
+            part.unlink(missing_ok=True)
             continue
-        part = archive.with_name(archive.name + ".part")
-        part.write_bytes(blob)
         part.replace(archive)
         return
     raise RuntimeError(f"could not download {name}:\n" + "\n".join(errors))
@@ -117,7 +132,8 @@ def _fetch_archive(name: str, root: str | Path) -> bool:
             z.extractall(staging / folder, [n for n in z.namelist() if not n.startswith("__MACOSX")])
     else:
         with tarfile.open(archive) as tar:                        # no path leaves staging
-            tar.extractall(staging, filter="data")
+            skip = LEFT_PACKED.get(name, ())
+            tar.extractall(staging, [m for m in tar if not m.name.endswith(skip)] if skip else None, filter="data")
     shutil.rmtree(root / folder, ignore_errors=True)
     (staging / folder).replace(root / folder)
     shutil.rmtree(staging, ignore_errors=True)

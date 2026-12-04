@@ -1,0 +1,61 @@
+# STL-10 at 32 pixels, resnet network: configs/cnn_annealed_views_cifar.yaml with the lines marked "STL-10" changed.
+# One of the runs of scripts/stl10_runs.sh: the models and baselines that were run on CIFAR-10, on photos that
+# exist at a higher resolution, read at 32, 64 and 96 pixels by two networks.
+#   images    STL-10 reduced from 96 x 96 to 32 x 32 pixels (every pixel the mean of its area); 5,000 labelled training images, of which 500 are held out
+#   network   a residual network (annealed.net: resnet) that keeps the full image through its first convolutions
+# What follows describes the CIFAR-10 config, which describes its MNIST config.
+# Plain CNN baseline for the annealed model on MNIST: the annealed model's network
+# (scale 2, a single level, about 2.7M parameters) read as a classifier of the view as it
+# is, with no descent. Trained with labels by cross-entropy on views drawn as the annealed
+# model draws its training views (rotation, zoom and shift evenly over their spans), for
+# its budget (36,000 steps of 256 views), and scored under every test condition of the
+# annealed model, on the same images at the same poses. The fields below are those of
+# configs/annealed_supervised.yaml that the baseline reads; a test checks they match.
+family: cnn
+name: cnn_annealed_views_resnet32_stl10
+seed: 0
+device: auto                  # auto -> cuda > mps > cpu
+out_dir: ./experiments        # the run goes to <out_dir>/<group>/<name>/seed<seed>/
+group: stl10/baselines       # the folder under out_dir the run is kept in
+
+cnn:
+  views: annealed             # annealed | linear: whose network, views and test conditions
+  train_on: spans             # spans | tested: training poses within the spans or over every tested value
+
+data:                         # only the fields below are read
+  dataset: stl10              # STL-10
+  root: ./data
+  canvas: 32                # STL-10: pixels a side; the 96 x 96 photos are reduced to it
+  mask: circular
+  samples: 2                  # every pixel of a view is the mean of 2 x 2 points
+  smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
+  val_size: 500               # STL-10: of the 5,000 labelled training images
+  split_seed: 0
+
+annealed:                     # as configs/annealed_supervised.yaml; only the fields below are read
+  kinds:
+    rotation:                 # degrees
+      span: 60
+      unit: 90
+      test: [-180, -165, -150, -135, -120, -105, -90, -75, -60, -45, -30, -15,
+             0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165]
+    zoom:                     # a factor
+      span: 1.3
+      unit: 1.5
+      test: [0.55, 0.65, 0.7692307692307692, 0.88, 1.0, 1.14, 1.3, 1.4, 1.5]
+    shift:                    # STL-10: pixels of this canvas, the same share of the image at every size (3 of 32)
+      span: 3
+      unit: 4
+      test: [-6.0, -4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5, 6.0]
+  spread: 0                   # degrees; 0 = training poses evenly over the spans
+  net: resnet                # STL-10: plain | resnet
+  scale: 2                    # network width: 64, 128, 256 channels, 512 hidden units
+  steps: 12000                # STL-10: 340 passes over the 4,500 training images
+  batch: 128                  # STL-10: the residual network at 96 pixels needs 18 GB of the 24 at this batch
+  lr: 1.0e-3                  # Adam
+  lr_ramp: 200
+  decay: true                 # cosine to zero
+  log_every: 200
+  checkpoint_every: 2000
+  eval_images: 500            # STL-10: per test condition (the validation split holds 500)
+  eval_batch: 1000            # STL-10: views read or descended at once; fewer for larger images

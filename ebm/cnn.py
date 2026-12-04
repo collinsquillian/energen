@@ -5,7 +5,7 @@ Nothing is inferred about the transformation: the class is read from the view as
 The network, the training views and the training budget are those of the model it is
 compared with, taken from that model's sections of the config (`cnn.views`):
 
-    annealed  the annealed model's network (annealed.scale) with a single level and no
+    annealed  the annealed model's network (annealed.net, annealed.scale) with a single level and no
               descent; views drawn by its warp (annealed.kinds, annealed.spread); the
               budget of section annealed (steps, batch, lr, lr_ramp, decay); the final
               model is scored under every test condition of ebm/annealed/eval.py, on the
@@ -41,7 +41,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from . import utils
-from .annealed.energy import Net, levels
+from .annealed.energy import levels, network
 from .annealed.eval import conditions
 from .annealed.losses import draw
 from .annealed.warp import OWNS, Uprights, Warp, left_over
@@ -55,14 +55,14 @@ READOUT = "direct"
 
 
 class Classifier(nn.Module):
-    """View [B, 1, S, S] -> class scores [B, C], with the network of the model it is compared with."""
+    """View [B, C, S, S] -> class scores [B, classes], with the network of the model it is compared with."""
 
     def __init__(self, cfg: Config, classes: int = 10):
         super().__init__()
         self.views, c = cfg.cnn.views, image_channels(cfg.data.dataset)
         self.classes, self.posed = classes, cfg.cnn.train_on == "inputs" and cfg.cnn.outside == "pose"
         if self.views == "annealed":
-            self.net = Net(1, classes + 5 * self.posed, cfg.annealed.scale, c)   # its level embedding is one constant vector
+            self.net = network(cfg.annealed, 1, classes + 5 * self.posed, c, cfg.data.canvas)   # its level embedding is one constant vector
         else:
             dim = cfg.model.latent.dim
             self.net = nn.Sequential(Encoder(cfg.model.channels, dim, cfg.data.canvas, c), nn.ReLU(), nn.Linear(dim, classes))

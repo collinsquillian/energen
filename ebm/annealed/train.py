@@ -16,7 +16,7 @@ from .. import utils
 from ..config import Config, resumable
 from ..data.sources import image_channels, load_images, stratified_sample
 from ..results.runs import Run
-from .energy import Net, levels
+from .energy import Net, levels, network
 from .eval import evaluate, summary
 from .losses import total, training_losses
 from .warp import Uprights, Warp
@@ -34,7 +34,7 @@ def build(cfg: Config, device: torch.device) -> tuple[Net, Warp, torch.Tensor]:
         raise ValueError("annealed.hard needs annealed.contrast > 0")
     if a.hard > a.batch:
         raise ValueError(f"annealed.hard {a.hard} exceeds the batch of {a.batch}")
-    net = Net(a.levels, 10, a.scale, image_channels(cfg.data.dataset))
+    net = network(a, a.levels, 10, image_channels(cfg.data.dataset), cfg.data.canvas)
     return net.to(device), Warp(a, cfg.data, device), levels(a, device)
 
 

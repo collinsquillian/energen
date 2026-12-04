@@ -12,6 +12,7 @@
 #   AFTER=<jobid>[:<jobid>...] bash scripts/submit_paper.sh   # trainings wait for these jobs to succeed
 #   TIME=2-00:00:00 bash scripts/submit_paper.sh              # time limit of a training (a list may set it:
 #                                             # scripts/rot3d_long_runs.sh); held to what the partition allows
+#   EVAL_TIME=08:00:00 bash scripts/submit_paper.sh           # time limit of an evaluation (scripts/stl10_runs.sh sets it)
 # scripts/launch_all.sh does all of it from one command: data, a short check, the full runs.
 # Every run is kept in experiments/<group>/<name>/seed<k>/, its group set in its config: the dataset
 # (mnist, fashion, kmnist, cifar, rot3d) and the kind (models, baselines, reach, beyond), so a group
@@ -113,7 +114,7 @@ for name in "${RUNS[@]}"; do
       notes+=("eval ${args:-default} done"); continue
     fi
     # shellcheck disable=SC2086
-    mine+=("$(submit $(waits ${ids[@]+"${ids[@]}"}) --job-name="$job" scripts/slurm_eval.sh "$name" $args)")
+    mine+=("$(submit $(waits ${ids[@]+"${ids[@]}"}) ${EVAL_TIME:+--time="$EVAL_TIME"} --job-name="$job" scripts/slurm_eval.sh "$name" $args)")
     notes+=("eval ${args:-default}: ${mine[${#mine[@]}-1]}")
   done
   evals+=(${mine[@]+"${mine[@]}"})
