@@ -18,8 +18,8 @@ EVALS=()
 #   TIME=1-00:00:00 bash scripts/launch_all.sh --3d     # another limit
 TIME="${TIME:-3-00:00:00}"
 
-# steps of a run in the short check (scripts/slurm_test.sh)
-CHECK_STEPS=200
+# steps of a run in the short check (scripts/slurm_test.sh, 10 min max)
+CHECK_STEPS=10
 
 # where `energen report` writes: results/rot3d_long/tables/rot3d_val.{tex,txt}
 REPORT=(--results results/rot3d_long)

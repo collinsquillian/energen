@@ -15,8 +15,8 @@ RUNS=(rot3d_latent rot3d_latent_distill                           # the model; w
 # the official test objects are not touched yet), so there is no separate evaluation.
 EVALS=()
 
-# steps of a run in the short check (scripts/slurm_test.sh): fourteen runs, eight of them on large views
-CHECK_STEPS=200
+# steps of a run in the short check (scripts/slurm_test.sh, 10 min max)
+CHECK_STEPS=10
 
 # where `energen report` writes: results/rot3d/tables/rot3d_val.{tex,txt}
 REPORT=(--results results/rot3d)
