@@ -65,13 +65,16 @@ def test_vol3d_configs_and_run_script_match_cleanly():
 
 
 def test_existing_configs_stay_completely_untouched_in_resumable():
+    # vol_channels, nce and per_area came with the volumetric models: a config of any other model (the latent model,
+    # the flat baselines, also those of the sim3d list, and the vlm and clip runs) compares as it did before them.
     for path in sorted((ROOT / "configs").glob("*.yaml")):
-        if path.stem.startswith("vol3d_"):
-            continue
         cfg = Config.from_yaml(path).to_dict()
+        if cfg["family"] == "rot3d" and cfg["rot3d"]["model"] in ("vol", "sim3"):
+            assert "vol_channels" in resumable(cfg, epochs=True)["rot3d"], path.name    # a wider grid is another run
+            continue
         res = resumable(cfg, epochs=True)
         if "rot3d" in res:
-            assert not ({"vol_channels", "nce", "per_area"} & set(res["rot3d"]))
+            assert not ({"vol_channels", "nce", "per_area"} & set(res["rot3d"])), path.name
         saved_old = yaml.safe_load(yaml.safe_dump(cfg))
         if "rot3d" in saved_old:
             for k in ("vol_channels", "nce", "per_area"):

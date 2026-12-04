@@ -282,6 +282,7 @@ class Rot3dConfig:
     """
     # latent: a latent that turns with the object, an energy head with levels, a descent over the rotation.
     # vol:    an 8 x 8 x 8 spherical voxel latent turned by 3D resampling, a cylindrical TOP-aligned energy head.
+    # sim3:   an 8 x 8 x 8 voxel latent warped by joint 3D rotation, zoom, and 2D viewport shift (Sim(3)).
     # flat:   a feed-forward classifier with the same encoder, latent size and head width.
     model: str = "latent"
 
@@ -289,12 +290,19 @@ class Rot3dConfig:
     canvas: int = 32                  # side of a view in pixels
     points: int = 16384               # surface points per object the views are drawn from (65536 for 128 pixels)
     fill: int = 3                     # a fine pixel shows the nearest point among fill x fill neighbours (5 where the cloud is thin)
+    base_scale: float = 1.0           # base object scale inside [-1, 1]^3 (< 1 leaves margin for zoom and shift)
 
     # --- supervision ---
     label_tilt: float = 30.0          # labels only for views tilted by at most this
     # Poses, not labels, are also given for views up to this tilt: half of the views of a step are
     # then labelled ones and half are these. At or below label_tilt: every view is labelled.
     pose_tilt: float = 180.0
+    zoom_span: float = 1.0            # labelled views zoom in [1/zoom_span, zoom_span]; 1.0 = off
+    pose_zoom: float = 1.0            # unlabelled / pair views zoom up to [1/pose_zoom, pose_zoom]
+    zoom_unit: float = 1.5            # natural zoom unit (log(zoom_unit) at noise width w = 1)
+    shift_span: float = 0.0           # labelled views shift in [-shift_span, shift_span] (32px-eq pixels); 0.0 = off
+    pose_shift: float = 0.0           # unlabelled / pair views shift up to +-pose_shift (32px-eq pixels)
+    shift_unit: float = 4.0           # natural shift unit in 32px-eq pixels (shift_unit / 16 half-canvases at w = 1)
     # The second view of a pair is a usual view (tilted by at most label_tilt); otherwise both are anywhere.
     pair_usual: bool = False
     # Weight of: a tilted view is read as the model itself reads the usual view of the same object.
@@ -541,12 +549,15 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             r.pop("starts", None)
         if not r.get("descend_from"):                     # ... through every level
             r.pop("descend_from", None)
-        if r.get("model") != "vol":                       # runs before the volumetric model had none of its fields
+        if r.get("model") not in ("vol", "sim3"):         # runs before the volumetric model had none of its fields
             r.pop("vol_channels", None)
         if not r.get("nce"):
             r.pop("nce", None)
         if not r.get("per_area"):
             r.pop("per_area", None)
+        if r.get("zoom_span", 1.0) == 1.0 and not r.get("shift_span") and r.get("base_scale", 1.0) == 1.0:
+            for key in ("zoom_span", "pose_zoom", "zoom_unit", "shift_span", "pose_shift", "shift_unit", "base_scale"):
+                r.pop(key, None)
     if "vlm" in cfg:
         for key in ("batch", "poll", "views"):            # how the views are sent and how many, not what is asked
             cfg["vlm"].pop(key, None)

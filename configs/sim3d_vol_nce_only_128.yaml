@@ -1,0 +1,56 @@
+# Fast ablation of Sim(3) volumetric 3D latent warp at 128 x 128: InfoNCE only (rank: 0.0).
+family: rot3d
+name: sim3d_vol_nce_only_128
+seed: 0
+device: auto
+out_dir: ./experiments
+group: rot3d/sim3d
+
+data:
+  dataset: modelnet10
+  root: ./data
+  split_seed: 0
+
+rot3d:
+  model: sim3
+  canvas: 128
+  points: 65536
+  fill: 5
+  stem: 2
+  base_scale: 0.65
+  label_tilt: 30.0
+  pose_tilt: 180.0
+  zoom_span: 1.3
+  pose_zoom: 1.3
+  zoom_unit: 1.5
+  shift_span: 3.0
+  pose_shift: 3.0
+  shift_unit: 4.0
+  pair_usual: true
+  distill: 1.0
+  scale: 2
+  vol_channels: 16
+  decode: 32
+  levels: 10
+  wide: 90.0
+  narrow: 2.0
+  pairs: 1.0
+  match: 10.0
+  rank: 0.0
+  nce: 1.0
+  per_area: false
+  far: 30.0
+  steps: 24000
+  batch: 256
+  lr: 0.001
+  lr_ramp: 200
+  ema: 0.999
+  log_every: 500
+  checkpoint_every: 1000
+  eval_every: 4000
+  starts: 6
+  descend_from: 3
+  descent_steps: 3
+  eval_objects: 800
+  close: 10.0
+  split_tilt: null

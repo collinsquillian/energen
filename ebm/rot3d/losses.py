@@ -38,6 +38,9 @@ def training_losses(model: Latent | Flat, shapes: Shapes, a: Rot3dConfig, sigma:
     if a.model == "vol":
         from .vol import training_losses_vol
         return training_losses_vol(model, shapes, a, sigma, seed, step)
+    if a.model == "sim3" or (isinstance(model, Flat) and (a.zoom_span > 1.0 or a.shift_span > 0.0 or a.pose_zoom > 1.0 or a.pose_shift > 0.0)):
+        from .sim3 import training_losses_sim3
+        return training_losses_sim3(model, shapes, a, sigma, seed, step)
     g, device, batch = utils.generator(seed, 1, step), shapes.device, a.batch
     limit, pose_limit = math.radians(a.label_tilt), math.radians(a.pose_tilt)
     n1, n2, top = (torch.tensor(v, device=device) for v in (N1, N2, TOP))
