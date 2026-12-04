@@ -25,6 +25,11 @@ RUNS=(sim3d_vol_nodistill_128
       sim3d_cnn_fullpose_128
       sim3d_cnn_every_pose_128)
 
+# Dedicated GPU CLIP baselines evaluated on the exact same 128 px Sim(3) test views (scripts/slurm_clip.sh):
+CLIP_RUNS=(clip_b32_sim3d_128
+           clip_b32_sim3d_128_probe
+           clip_l14_sim3d_128
+           clip_l14_sim3d_128_probe)
 
 EVALS=()
 

@@ -23,9 +23,11 @@ energen = "ebm.cli:main"
 dev = [
     "pytest>=9.2.0",
 ]
-# Only `energen vlm` and `energen clip` need these, and both run from the Mac: `uv sync --group vlm`.
-# A plain `uv sync` (the cluster: scripts/launch_all.sh) leaves them out; they pull in some thirty packages,
-# more than the login node can prepare at once.
+# `clip` runs on GPU compute nodes (or locally): `uv sync --group clip`.
+# `vlm` adds the Anthropic API client for local batch evaluation: `uv sync --group vlm`.
+clip = [
+    "open-clip-torch>=4.2.2",
+]
 vlm = [
     "anthropic>=2.14.0",
     "open-clip-torch>=4.2.2",

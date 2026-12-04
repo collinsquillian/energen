@@ -187,3 +187,22 @@ def test_sim3d_configs_and_run_script_match():
         cfg = Config.from_yaml(ROOT / f"configs/{n}.yaml")
         assert cfg.rot3d.canvas == 128 and cfg.rot3d.base_scale == pytest.approx(0.65)
         assert cfg.rot3d.model in ("sim3", "flat")
+
+
+def test_sim3d_clip_and_6d_flat_pose_head(tmp_path):
+    from ebm.rot3d.clip import run as run_clip
+    from test_rot3d import Encoders
+
+    # 1. Flat CNN under Sim(3) has 6-D pose head (tilt 3 + zoom 1 + shift 2)
+    flat_cfg = small_sim3(tmp_path, model="flat")
+    flat_model = build(4, flat_cfg.rot3d)
+    assert isinstance(flat_model, Flat) and flat_model.pose[-1].out_features == 6
+
+    # 2. CLIP Sim(3) probe + evaluation writes Joint OOD records compatible with energen report
+    cfg = Config.from_yaml(ROOT / "configs/clip_b32_sim3d_128_probe.yaml")
+    cfg.data.root, cfg.out_dir, cfg.device = str(tmp_path / "data"), str(tmp_path / "experiments"), "cpu"
+    cfg.rot3d.points, cfg.rot3d.canvas, cfg.rot3d.eval_objects, cfg.clip.batch, cfg.clip.probe = 512, 32, 6, 5, 2
+    out = run_clip(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), Encoders())
+    written = report(find_runs(tmp_path / "experiments", [cfg.name]), "val", tmp_path / "results_clip")
+    assert "Joint OOD" in written[0].read_text()
+

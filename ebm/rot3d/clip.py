@@ -18,6 +18,8 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
+from pathlib import Path
 import warnings
 
 import pandas as pd
@@ -27,18 +29,33 @@ import torch.nn.functional as F
 from ..config import ClipConfig, Config, resumable
 from ..results.runs import Run
 from .eval import show, summary, test_objects, test_views
+from .sim3 import draw_sim3_pose, is_sim3_config, show_sim3, sim3_test_views, summary_sim3
 from .views import Shapes, draw, tilt, usual
 
 
 class Clip:
     """The two encoders. Features have unit length."""
 
-    def __init__(self, c: ClipConfig, device: torch.device):
+    def __init__(self, c: ClipConfig, device: torch.device, cache_dir: str | Path | None = None):
         import open_clip                                      # only this family needs it; the weights are downloaded once
 
+        kwargs = {"cache_dir": str(cache_dir)} if cache_dir is not None else {}
         with warnings.catch_warnings():                       # weights of another activation than the model's load, and read worse
             warnings.filterwarnings("error", message="QuickGELU mismatch")
-            self.model = open_clip.create_model_and_transforms(c.arch, pretrained=c.pretrained, device=device)[0].eval()
+            try:
+                self.model = open_clip.create_model_and_transforms(c.arch, pretrained=c.pretrained, device=device, **kwargs)[0].eval()
+            except Exception:
+                if cache_dir is None:
+                    raise
+                prev = os.environ.get("HF_HUB_OFFLINE")
+                os.environ["HF_HUB_OFFLINE"] = "1"
+                try:
+                    self.model = open_clip.create_model_and_transforms(c.arch, pretrained=c.pretrained, device=device, **kwargs)[0].eval()
+                finally:
+                    if prev is None:
+                        os.environ.pop("HF_HUB_OFFLINE", None)
+                    else:
+                        os.environ["HF_HUB_OFFLINE"] = prev
         self.tokenizer, self.device = open_clip.get_tokenizer(c.arch), device
         size, visual = self.model.visual.image_size, self.model.visual
         self.size = tuple(size) if isinstance(size, (tuple, list)) else (size, size)
@@ -55,9 +72,23 @@ class Clip:
         return F.normalize(self.model.encode_text(self.tokenizer(texts).to(self.device)).float(), dim=-1)
 
 
-def features(model, shapes: Shapes, objects: torch.Tensor, R: torch.Tensor, batch: int) -> torch.Tensor:
-    """The picture features of the views of `objects` under the rotations R, on the CPU."""
-    return torch.cat([model.image(shapes.view(objects[i:i + batch], R[i:i + batch])).cpu() for i in range(0, len(objects), batch)])
+def features(
+    model,
+    shapes: Shapes,
+    objects: torch.Tensor,
+    R: torch.Tensor,
+    batch: int,
+    zoom: torch.Tensor | None = None,
+    shift: torch.Tensor | None = None,
+    base_scale: float = 1.0,
+) -> torch.Tensor:
+    """The picture features of the views of `objects` under the rotations R (and optional Sim(3) zoom/shift), on the CPU."""
+    chunks = []
+    for i in range(0, len(objects), batch):
+        z_i = zoom[i:i + batch] if zoom is not None else None
+        s_i = shift[i:i + batch] if shift is not None else None
+        chunks.append(model.image(shapes.view(objects[i:i + batch], R[i:i + batch], zoom=z_i, shift=s_i, base_scale=base_scale)).cpu())
+    return torch.cat(chunks)
 
 
 def fit_probe(x: torch.Tensor, y: torch.Tensor, classes: int, steps: int, decay: float) -> torch.nn.Linear:
@@ -88,15 +119,22 @@ def run(cfg: Config, device: torch.device, log: logging.Logger, model=None) -> R
     labels = shapes.y[objects].cpu()
     N = len(objects)
     out.write_config(cfg.to_dict())
-    model = model or Clip(c, device)
-    log.info(f"{c.arch} ({c.pretrained}) on {N} held-out objects, views of {a.canvas} pixels: "
+    clip_cache = Path(cfg.data.root) / "clip"
+    model = model or Clip(c, device, cache_dir=clip_cache if clip_cache.exists() else None)
+    use_sim3 = is_sim3_config(a)
+    log.info(f"{c.arch} ({c.pretrained}) on {N} held-out objects, views of {a.canvas} pixels ({'Sim(3)' if use_sim3 else 'SO(3)'}): "
              + (f"a linear layer on {c.probe} labelled views of every training object" if c.probe else "zero-shot"))
 
     if c.probe:                                               # labelled views of the training objects, as a trained run draws them
         g = torch.Generator().manual_seed(cfg.seed)
         fit = shapes.fit.repeat(c.probe)
-        heading, angle, direction = draw(len(fit), g, math.radians(a.label_tilt), device)
-        x, y = features(model, shapes, fit, tilt(angle, direction) @ usual(heading), c.batch), shapes.y[fit].cpu()
+        if use_sim3:
+            heading, T_fit, zeta_fit, shift_fit = draw_sim3_pose(len(fit), g, math.radians(a.label_tilt), a.zoom_span, a.shift_span, device)
+            x = features(model, shapes, fit, T_fit @ usual(heading), c.batch, zoom=zeta_fit, shift=shift_fit, base_scale=a.base_scale)
+        else:
+            heading, angle, direction = draw(len(fit), g, math.radians(a.label_tilt), device)
+            x = features(model, shapes, fit, tilt(angle, direction) @ usual(heading), c.batch)
+        y = shapes.y[fit].cpu()
         share = lambda head, x, y: 100 * (head(x).argmax(1) == y).float().mean().item()
         decay = c.probe_decay[0]
         if len(c.probe_decay) > 1:                            # chosen on training objects left out of a first fit
@@ -114,25 +152,38 @@ def run(cfg: Config, device: torch.device, log: logging.Logger, model=None) -> R
 
     rows, answers = [], []
     with torch.no_grad():
-        for r, (degrees, direction, T, heading) in enumerate(test_views(shapes, objects)):
-            said = read(features(model, shapes, objects, T @ usual(heading), c.batch))
-            right = said == labels
-            per_class = [right[labels == k].float().mean().item() if (labels == k).any() else None for k in range(len(names))]
-            rows.append({"tilt": degrees, "direction": direction, "n": N, "accuracy": right.float().mean().item(), "by_class": {"accuracy": per_class}})
-            answers += [{"id": f"r{r:02d}_o{i:04d}", "tilt": degrees, "direction": direction, "object": int(objects[i]), "label": int(labels[i]),
-                         "answer": int(said[i])} for i in range(N)]
+        if use_sim3:
+            for r, (op, value, inside, T, heading, zeta, shift) in enumerate(sim3_test_views(shapes, objects, a, seed=0)):
+                said = read(features(model, shapes, objects, T @ usual(heading), c.batch, zoom=zeta, shift=shift, base_scale=a.base_scale))
+                right = said == labels
+                per_class = [right[labels == k].float().mean().item() if (labels == k).any() else None for k in range(len(names))]
+                rows.append({"op": op, "value": value, "inside": inside, "tilt": value if op == "tilt" else 0.0,
+                             "n": N, "accuracy": right.float().mean().item(), "by_class": {"accuracy": per_class}})
+                answers += [{"id": f"r{r:02d}_o{i:04d}", "op": op, "value": value, "inside": inside, "object": int(objects[i]),
+                             "label": int(labels[i]), "answer": int(said[i])} for i in range(N)]
+        else:
+            for r, (degrees, direction, T, heading) in enumerate(test_views(shapes, objects)):
+                said = read(features(model, shapes, objects, T @ usual(heading), c.batch))
+                right = said == labels
+                per_class = [right[labels == k].float().mean().item() if (labels == k).any() else None for k in range(len(names))]
+                rows.append({"tilt": degrees, "direction": direction, "n": N, "accuracy": right.float().mean().item(), "by_class": {"accuracy": per_class}})
+                answers += [{"id": f"r{r:02d}_o{i:04d}", "tilt": degrees, "direction": direction, "object": int(objects[i]), "label": int(labels[i]),
+                             "answer": int(said[i])} for i in range(N)]
     (out.path / "answers.jsonl").write_text("".join(json.dumps(x) + "\n" for x in answers))
 
     limit = a.label_tilt if a.split_tilt is None else a.split_tilt
-    out.write_eval("val", pd.DataFrame([{"step": 0, "objects": "unseen", "weights": "final", "model": "clip", "inside": row["tilt"] <= limit,
+    out.write_eval("val", pd.DataFrame([{"step": 0, "objects": "unseen", "weights": "final", "model": "clip",
+                                         "inside": row["inside"] if use_sim3 else (row["tilt"] <= limit),
                                          **{k: x for k, x in row.items() if k != "by_class"}} for row in rows]))
     table = pd.DataFrame(answers)
-    beyond = table[table.tilt > limit]
+    beyond = table[~table["inside"]] if use_sim3 else table[table.tilt > limit]
+    sum_dict = summary_sim3(rows) if use_sim3 else summary(rows, limit)
     result = {"name": cfg.name, "seed": cfg.seed, "model": f"{c.arch} {c.pretrained}", "views": len(table),
-              "unseen": {"summary": summary(rows, limit), "rows": rows},
+              "unseen": {"summary": sum_dict, "rows": rows},
               # rows: the class shown, columns: what was read; views beyond the label limit
               "confusion_beyond": pd.crosstab(beyond.label.map(lambda k: names[k]), beyond.answer.map(lambda k: names[k])).to_dict("index")}
     (out.path / "result.json").write_text(json.dumps(result, indent=1))
-    log.info(f"unseen objects, tilt up to {limit:.0f} / beyond:  " + show(result["unseen"]["summary"]))
+    log.info((f"unseen objects, Sim(3) inside / outside:  {show_sim3(sum_dict)}" if use_sim3
+              else f"unseen objects, tilt up to {limit:.0f} / beyond:  {show(sum_dict)}"))
     log.info(f"done: {out.path}")
     return out

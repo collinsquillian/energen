@@ -31,6 +31,7 @@ from PIL import Image
 from ..config import Config, resumable
 from ..results.runs import Run
 from .eval import show, summary, test_objects, test_views
+from .sim3 import SIM3_JOINT_OOD, SIM3_SHIFTS, SIM3_TILTS, SIM3_ZOOMS, is_sim3_config, show_sim3, sim3_test_views, summary_sim3
 from .views import DIRECTIONS, TILTS, Shapes, usual
 
 
@@ -67,7 +68,7 @@ def examples(shapes: Shapes, names: list[str], cfg: Config) -> list[dict]:
         picks.append(mine[torch.randperm(len(mine), generator=g)[:v.examples]])
     objects = torch.stack(picks, 1).flatten().to(shapes.device)          # class 0, 1, ..., then the second of each
     heading = 2 * math.pi * torch.rand(len(objects), generator=g).to(shapes.device)
-    pictures = shapes.view(objects, usual(heading))
+    pictures = shapes.view(objects, usual(heading), base_scale=cfg.rot3d.base_scale)
     content = [{"type": "text", "text": v.examples_prompt.format(n=len(objects))}]
     for i, o in enumerate(objects.tolist()):
         content += [{"type": "text", "text": f"{names[int(shapes.y[o])]}:"}, shown(png(pictures[i, 0], v.upscale))]
@@ -112,10 +113,12 @@ def ask(cfg: Config, device: torch.device, log: logging.Logger, client=None) -> 
     waiting = json.loads(waiting_path.read_text()) if waiting_path.exists() else []        # [{"batch": id, "ids": [...]}]
     sent = {key for w in waiting for key in w["ids"]}
     before = examples(shapes, names, cfg)
+    use_sim3 = is_sim3_config(a)
     # The views asked: all of the test, or the first `views` of a random order of them (view r * N + i: record r, object i).
-    total = len(TILTS) * len(DIRECTIONS) * N
+    n_conds = (len(SIM3_TILTS) + len(SIM3_ZOOMS) + len(SIM3_SHIFTS) + len(SIM3_JOINT_OOD)) if use_sim3 else (len(TILTS) * len(DIRECTIONS))
+    total = n_conds * N
     picked = None if not v.views or v.views >= total else set(torch.randperm(total, generator=torch.Generator().manual_seed(cfg.seed))[:v.views].tolist())
-    log.info(f"{v.model} on {N} held-out objects, views of {a.canvas * v.upscale} pixels, {v.examples} labelled upright examples of every class, "
+    log.info(f"{v.model} on {N} held-out objects, views of {a.canvas * v.upscale} pixels ({'Sim(3)' if use_sim3 else 'SO(3)'}), {v.examples} labelled upright examples of every class, "
              f"{total if picked is None else len(picked)} of {total} views: {len(answers)} views answered, {len(sent)} waiting in batches")
 
     if client is None:
@@ -129,24 +132,43 @@ def ask(cfg: Config, device: torch.device, log: logging.Logger, client=None) -> 
         log.info(f"batch {batch.id}: {len(requests)} views sent")
 
     # 1. What has no answer and waits in no batch is asked. A view is known by its record and its place in the test.
-    place, views, chunk, size = {}, [], [], 0                 # key -> (tilt, direction, place among the objects); the keys asked
-    for r, (degrees, direction, T, heading) in enumerate(test_views(shapes, objects)):
-        keys = [f"r{r:02d}_o{i:04d}" for i in range(N)]
-        place.update({key: (degrees, direction, i) for i, key in enumerate(keys)})
-        mine = [i for i in range(N) if picked is None or r * N + i in picked]
-        views += [keys[i] for i in mine]
-        todo = [i for i in mine if keys[i] not in answers and keys[i] not in sent]
-        if not todo:
-            continue
-        pictures = shapes.view(objects, T @ usual(heading))
-        for i in todo:
-            one = request(keys[i], png(pictures[i, 0], v.upscale), names, cfg, before)
-            weight = len(json.dumps(one))
-            if chunk and (len(chunk) == v.batch or size + weight > BATCH_BYTES):
-                send(chunk)
-                chunk, size = [], 0
-            chunk.append(one)
-            size += weight
+    place, views, chunk, size = {}, [], [], 0                 # key -> metadata + object index; the keys asked
+    if use_sim3:
+        for r, (op, value, inside, T, heading, zeta, shift) in enumerate(sim3_test_views(shapes, objects, a, seed=0)):
+            keys = [f"r{r:02d}_o{i:04d}" for i in range(N)]
+            place.update({key: (op, value, inside, i) for i, key in enumerate(keys)})
+            mine = [i for i in range(N) if picked is None or r * N + i in picked]
+            views += [keys[i] for i in mine]
+            todo = [i for i in mine if keys[i] not in answers and keys[i] not in sent]
+            if not todo:
+                continue
+            pictures = shapes.view(objects, T @ usual(heading), zoom=zeta, shift=shift, base_scale=a.base_scale)
+            for i in todo:
+                one = request(keys[i], png(pictures[i, 0], v.upscale), names, cfg, before)
+                weight = len(json.dumps(one))
+                if chunk and (len(chunk) == v.batch or size + weight > BATCH_BYTES):
+                    send(chunk)
+                    chunk, size = [], 0
+                chunk.append(one)
+                size += weight
+    else:
+        for r, (degrees, direction, T, heading) in enumerate(test_views(shapes, objects)):
+            keys = [f"r{r:02d}_o{i:04d}" for i in range(N)]
+            place.update({key: (degrees, direction, i) for i, key in enumerate(keys)})
+            mine = [i for i in range(N) if picked is None or r * N + i in picked]
+            views += [keys[i] for i in mine]
+            todo = [i for i in mine if keys[i] not in answers and keys[i] not in sent]
+            if not todo:
+                continue
+            pictures = shapes.view(objects, T @ usual(heading))
+            for i in todo:
+                one = request(keys[i], png(pictures[i, 0], v.upscale), names, cfg, before)
+                weight = len(json.dumps(one))
+                if chunk and (len(chunk) == v.batch or size + weight > BATCH_BYTES):
+                    send(chunk)
+                    chunk, size = [], 0
+                chunk.append(one)
+                size += weight
     if chunk:
         send(chunk)
 
@@ -161,10 +183,16 @@ def ask(cfg: Config, device: torch.device, log: logging.Logger, client=None) -> 
                     failed += 1
                     continue
                 message = result.result.message
-                degrees, direction, i = place[result.custom_id]
-                got.append({"id": result.custom_id, "tilt": degrees, "direction": direction, "object": int(objects[i]), "label": labels[i],
-                            "answer": answer(message, names), "stop": message.stop_reason,
-                            "input_tokens": message.usage.input_tokens, "output_tokens": message.usage.output_tokens})
+                if use_sim3:
+                    op, value, inside, i = place[result.custom_id]
+                    got.append({"id": result.custom_id, "op": op, "value": value, "inside": inside, "tilt": value if op == "tilt" else 0.0,
+                                "object": int(objects[i]), "label": labels[i], "answer": answer(message, names), "stop": message.stop_reason,
+                                "input_tokens": message.usage.input_tokens, "output_tokens": message.usage.output_tokens})
+                else:
+                    degrees, direction, i = place[result.custom_id]
+                    got.append({"id": result.custom_id, "tilt": degrees, "direction": direction, "object": int(objects[i]), "label": labels[i],
+                                "answer": answer(message, names), "stop": message.stop_reason,
+                                "input_tokens": message.usage.input_tokens, "output_tokens": message.usage.output_tokens})
             with open(answers_path, "a") as f:
                 f.writelines(json.dumps(r) + "\n" for r in got)
             answers.update({r["id"]: r for r in got})
@@ -184,23 +212,36 @@ def ask(cfg: Config, device: torch.device, log: logging.Logger, client=None) -> 
     table = pd.DataFrame([answers[key] for key in views])
     table["right"] = table.answer == table.label              # no answer is a wrong answer
     rows = []
-    for (degrees, direction), mine in table.groupby(["tilt", "direction"], sort=False):
-        per_class = [None if pd.isna(x) else x for x in mine.groupby("label").right.mean().reindex(range(len(names)))]   # None: no view of the class
-        rows.append({"tilt": degrees, "direction": direction, "n": len(mine), "accuracy": mine.right.mean(),
-                     "answered": mine.answer.notna().mean(), "by_class": {"accuracy": per_class}})
-    records = pd.DataFrame([{"step": 0, "objects": "unseen", "weights": "final", "model": "vlm", "inside": row["tilt"] <= limit,
-                             **{k: x for k, x in row.items() if k != "by_class"}} for row in rows])
+    if use_sim3:
+        for (op, value, inside), mine in table.groupby(["op", "value", "inside"], sort=False):
+            per_class = [None if pd.isna(x) else x for x in mine.groupby("label").right.mean().reindex(range(len(names)))]
+            rows.append({"op": op, "value": float(value), "inside": bool(inside), "tilt": float(value) if op == "tilt" else 0.0,
+                         "n": len(mine), "accuracy": mine.right.mean(), "answered": mine.answer.notna().mean(),
+                         "by_class": {"accuracy": per_class}})
+        records = pd.DataFrame([{"step": 0, "objects": "unseen", "weights": "final", "model": "vlm",
+                                 **{k: x for k, x in row.items() if k != "by_class"}} for row in rows])
+        beyond = table[~table.inside]
+        sum_dict = summary_sim3(rows)
+    else:
+        for (degrees, direction), mine in table.groupby(["tilt", "direction"], sort=False):
+            per_class = [None if pd.isna(x) else x for x in mine.groupby("label").right.mean().reindex(range(len(names)))]   # None: no view of the class
+            rows.append({"tilt": degrees, "direction": direction, "n": len(mine), "accuracy": mine.right.mean(),
+                         "answered": mine.answer.notna().mean(), "by_class": {"accuracy": per_class}})
+        records = pd.DataFrame([{"step": 0, "objects": "unseen", "weights": "final", "model": "vlm", "inside": row["tilt"] <= limit,
+                                 **{k: x for k, x in row.items() if k != "by_class"}} for row in rows])
+        beyond = table[table.tilt > limit]
+        sum_dict = summary(rows, limit)
     run.write_eval("val", records)
-    beyond = table[table.tilt > limit]
     said = beyond.answer.map(lambda x: "none" if pd.isna(x) else names[int(x)])
     result = {"name": cfg.name, "seed": cfg.seed, "model": v.model, "views": len(table),
-              "unseen": {"summary": summary(rows, limit), "rows": rows},
+              "unseen": {"summary": sum_dict, "rows": rows},
               "answered": table.answer.notna().mean(), "stops": table.stop.value_counts().to_dict(),
               # rows: the class shown, columns: what was answered; views beyond the label limit
               "confusion_beyond": pd.crosstab(beyond.label.map(lambda x: names[x]), said).to_dict("index"),
               "input_tokens": int(table.input_tokens.sum()), "output_tokens": int(table.output_tokens.sum())}
     (run.path / "result.json").write_text(json.dumps(result, indent=1))
-    log.info(f"unseen objects, tilt up to {limit:.0f} / beyond:  " + show(result["unseen"]["summary"])
+    log.info((f"unseen objects, Sim(3) inside / outside:  {show_sim3(sum_dict)}" if use_sim3
+              else f"unseen objects, tilt up to {limit:.0f} / beyond:  {show(sum_dict)}")
              + f"  answered {100 * result['answered']:.1f}%")
     log.info(f"tokens: {result['input_tokens']} in, {result['output_tokens']} out")
     log.info(f"done: {run.path}")
