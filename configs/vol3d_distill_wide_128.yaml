@@ -1,0 +1,49 @@
+# Wider voxel ablation: 2x voxel channels (32-channel 8 x 8 x 8 voxel grid, 4.14M parameters vs 3.17M default and 5.42M baseline).
+family: rot3d
+name: vol3d_distill_wide_128
+seed: 0
+device: auto
+out_dir: ./experiments
+group: rot3d/vol3d
+
+data:
+  dataset: modelnet10
+  root: ./data
+  split_seed: 0
+
+rot3d:
+  model: vol
+  canvas: 128
+  points: 65536
+  fill: 5
+  stem: 2
+  label_tilt: 30.0
+  pose_tilt: 180.0
+  pair_usual: true
+  distill: 1.0
+  scale: 2
+  vol_channels: 32
+  decode: 32
+  levels: 10
+  wide: 90.0
+  narrow: 2.0
+  pairs: 1.0
+  match: 10.0
+  rank: 1.0
+  nce: 1.0
+  per_area: false
+  far: 30.0
+  steps: 24000
+  batch: 256
+  lr: 0.001
+  lr_ramp: 200
+  ema: 0.999
+  log_every: 500
+  checkpoint_every: 1000
+  eval_every: 4000
+  starts: 6
+  descend_from: 3
+  descent_steps: 3
+  eval_objects: 800
+  close: 10.0
+  split_tilt: null

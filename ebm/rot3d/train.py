@@ -96,7 +96,7 @@ def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
                      **{k: v for k, v in row.items() if k != "by_class"}} for row in rows]
         log.info(f"{key} objects, tilt up to {limit:.0f} / beyond:  " + show(result[key]["summary"]))
     run.write_eval("val", pd.DataFrame(records))
-    if a.model == "latent":
+    if a.model in ("latent", "vol"):
         # The standard look at a run: where the descent of its test leaves tilted views, by class.
         # A page that fails must not cost the run: its numbers above are already written.
         try:

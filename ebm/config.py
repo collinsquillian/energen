@@ -281,6 +281,7 @@ class Rot3dConfig:
     and nothing else of the other sections. Angles are in degrees.
     """
     # latent: a latent that turns with the object, an energy head with levels, a descent over the rotation.
+    # vol:    an 8 x 8 x 8 spherical voxel latent turned by 3D resampling, a cylindrical TOP-aligned energy head.
     # flat:   a feed-forward classifier with the same encoder, latent size and head width.
     model: str = "latent"
 
@@ -306,6 +307,7 @@ class Rot3dConfig:
     invariant: int = 16               # numbers of the latent that stay under a turn
     vectors: int = 16                 # triples, which turn as vectors
     matrices: int = 8                 # 3 x 3 blocks, which turn as matrices
+    vol_channels: int = 16            # channels of the 8 x 8 x 8 voxel latent (model: vol)
     decode: int = 32                  # side of the pictures the pair losses decode, pooled from the views
 
     # --- noise levels (latent) ---
@@ -326,6 +328,8 @@ class Rot3dConfig:
     # the model descends as in its test (`starts`, `descend_from`) from every view of the batch; where it comes to
     # rest further than `far` degrees from standing, the energy there is to be above the energy at the answer.
     rank: float = 0.0
+    nce: float = 0.0                  # vol: weight of S^2 pose InfoNCE against cube faces and random far tilts
+    per_area: bool = False            # scale pair auto/pred MSE by (32 / decode)^2 when decode != 32
     far: float = 30.0
 
     # --- training ---
@@ -537,6 +541,12 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             r.pop("starts", None)
         if not r.get("descend_from"):                     # ... through every level
             r.pop("descend_from", None)
+        if r.get("model") != "vol":                       # runs before the volumetric model had none of its fields
+            r.pop("vol_channels", None)
+        if not r.get("nce"):
+            r.pop("nce", None)
+        if not r.get("per_area"):
+            r.pop("per_area", None)
     if "vlm" in cfg:
         for key in ("batch", "poll", "views"):            # how the views are sent and how many, not what is asked
             cfg["vlm"].pop(key, None)

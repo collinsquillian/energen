@@ -247,7 +247,7 @@ def test_every_run_of_every_list_is_kept_in_a_group_of_its_dataset():
     for f in sorted((ROOT / "scripts").glob("*_runs.sh")):
         for name in listed(f.name.removesuffix("_runs.sh")):
             group = Config.from_yaml(ROOT / f"configs/{name}.yaml").group
-            dataset = "rot3d" if name.startswith("rot3d_") else next((s for s in ("fashion", "kmnist", "cifar", "stl10") if name.endswith("_" + s)), "mnist")
+            dataset = "rot3d" if name.startswith(("rot3d_", "vol3d_")) else next((s for s in ("fashion", "kmnist", "cifar", "stl10") if name.endswith("_" + s)), "mnist")
             assert group.split("/")[0] == dataset and len(group.split("/")) == 2, (name, group)
 
 
