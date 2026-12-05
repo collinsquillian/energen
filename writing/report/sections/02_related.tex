@@ -1,25 +1,11 @@
 \section{Background and Related Work}
 \label{sec:related}
 
-% The five topics were a list of headings until 2026-12-05; the text under them is from the midterm report.
-We draw on the literature from three main streams of research: on energy-based models \citep{lecun2006tutorial}, on learning transformations as linear operations in a latent space \citep{hinton2011transforming}, and on mental rotation in cognitive science \citep{shepard1971mental}.
+\paragraph{Energy-based models and annealed reasoning.}
+Energy-based models cast perception as minimizing a scalar compatibility $\Egy(x,z,y)$ over latent configurations \citep{lecun2006tutorial}. Most relevant to our work, Du et al.\ \citep{du2024ired} introduced Iterative Reasoning through Energy Diffusion (IRED), training a sequence of smoothed energy landscapes via denoising score matching \citep{vincent2011connection} so gradient descent avoids local traps. Whereas IRED optimizes dense output tensors, we optimize low-dimensional Lie-group transformation coordinates in $\mathrm{SE}(2)\times\R_+$ and $\mathrm{Sim}(3)$ to canonicalize visual inputs before reading out class identity.
 
-\paragraph{Energy-based models.}
-Energy-based models allow us to formalize recognition of an object and its transformation as a search over latent variables \citep{lecun2006tutorial}. Kaba et al.\ \citep{kaba2023canonicalization} and Osadchy et al.\ \citep{osadchy2007synergistic} minimize the energy over rotation of some stimulus, using a hand-designed manifold with a simpler version of our embedding.
-% Energy-based models. citations to restore: lecun2006tutorial, du2019implicit, du2021improved, du2022irem, gladstone2025ebt
+\paragraph{Equivariant representations and canonicalization.}
+Learning linear Lie-group operators in latent space dates back to Rao and Ruderman \citep{rao1999lie} and transforming autoencoders \citep{hinton2011transforming}. Group-equivariant CNNs \citep{cohen2016group} build discrete symmetries into network layers, while learned canonicalizers \citep{kaba2023canonicalization} predict an aligning warp in a single feed-forward pass. However, single-pass pose regressors degrade sharply once test poses leave the training distribution \citep{madan2022category}. Our models instead refine pose iteratively on an annealed energy with a self-verifying halting criterion.
 
-\paragraph{Transformation as an explicit variable.}
-Recognizing objects under a transformation, such as a rotation, a translation or a change of scale or viewpoint, is typically formulated as a feed-forward map from an image to a label, in which the representation is trained to be invariant. Capsule networks \citep{sabour2017dynamic} and transforming autoencoders \citep{hinton2011transforming} keep the transformation in an equivariant embedding. However, they also infer these parameters feed-forward. In this work, we instead search over the transformation explicitly.
-% Transformation as an explicit variable. citations to restore: memisevic2007unsupervised, memisevic2010factored, memisevic2013relate, sigaud2015gated, hinton2011transforming, cohen2016group, perin2025symmetries
-
-\paragraph{Mental rotation.}
-\todo{to be written}
-% Mental rotation. citations to restore: shepard1971mental, cooper1973chronometric, georgopoulos1989mental, zacks2008neuroimaging, ding2014mental, khazoum2025mental, tuggener2025amr, aubret2026reassessing
-
-\paragraph{Adversarial perturbation as a probe.}
-\todo{to be written}
-% Adversarial perturbation as a probe. citations to restore: szegedy2014intriguing, goodfellow2015explaining, madry2018towards, ilyas2019features, madan2025cmasearch
-
-\paragraph{Psychophysical laws of generalization.}
-\todo{to be written}
-% Psychophysical laws of generalization. citations to restore: shepard1987universal, peterson2018evaluating
+\paragraph{Mental rotation and generalization laws.}
+Shepard and Metzler \citep{shepard1971mental} showed that human reaction times to match rotated shapes grow linearly with angular disparity, pointing to a continuous trajectory through pose space rather than constant-depth feed-forward lookup. Complementarily, Shepard's universal law \citep{shepard1987universal} characterizes generalization decay as exponential in representational distance. In our framework, explicit group transport collapses pose distance back to zero wherever the modelled symmetry holds, leaving residual errors only under intrinsic shape ambiguity.

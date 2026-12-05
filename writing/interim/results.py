@@ -20,10 +20,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from ebm.results import find_runs
 from ebm.results.plots import INK_2, MUTED, STYLE, WASH
 
 HERE = Path(__file__).parent
-LINEAR, ANNEALED = Path.home() / "Downloads/linear", Path.home() / "Downloads/annealed"
+CLUSTER = Path("experiments/cluster")
+LINEAR, ANNEALED = CLUSTER, CLUSTER
 PLAIN, LANDSCAPE, SEARCH = (Path("results/interim") / d for d in ("plain_descent", "landscape", "cnn_search"))
 MODEL, WITHOUT = "#2a78d6", "#c8443c"                   # the energy model, and the model without its smoothing or
                                                         # its descent; the baselines are in ink (validated as a pair)
@@ -37,9 +39,17 @@ DIGIT = {"rotation": 4, "zoom": 2, "shift": 7}                    # the class of
 SHOWN = {"rotation": ["rotation_-150", "rotation_150"], "zoom": ["zoom_0.55", "zoom_1.5"], "shift": ["shift_-6", "shift_6"]}
 
 
+def _resolve_name(run: str) -> str:
+    if "annealed" in run and run.endswith("_cifar") and "_resnet_cifar" not in run:
+        return run.removesuffix("_cifar") + "_resnet_cifar"
+    return run
+
+
 def seeds(root: Path, run: str, file: str = "eval_test.csv") -> pd.DataFrame:
-    frames = [pd.read_csv(p).assign(seed=p.parent.name) for p in sorted((root / run).glob(f"seed*/{file}"))]
-    assert len(frames) == 3, f"{run}/{file}: {len(frames)} seeds"
+    resolved = _resolve_name(run)
+    found = sorted(find_runs(root, [resolved]), key=lambda r: r.seed)
+    frames = [pd.read_csv(r.path / file).assign(seed=f"seed{r.seed}") for r in found if (r.path / file).exists()]
+    assert len(frames) == 3, f"{resolved}/{file}: {len(frames)} seeds"
     return pd.concat(frames, ignore_index=True)
 
 
