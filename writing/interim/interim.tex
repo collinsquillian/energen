@@ -1,0 +1,190 @@
+% ============================================================
+% PHYS-240 / Neuro 240 -- interim report.
+% Layout modelled on a Nature article: left-aligned title block, bold summary
+% paragraph, sans-serif headings, superscript citations.
+% Build:  latexmk -pdf interim.tex   -> build/interim.pdf
+% The styles of the drawing of Fig. 2 are read from ../report/figures/; Fig. 1 and the numbers are written by results.py;
+% citations resolve against ../shared/references.bib (see latexmkrc).
+% ============================================================
+\documentclass[10pt]{article}
+
+% ---- page and fonts -----------------------------------------
+% Same fonts as the report. The text block is wider (7in against 5.5in), so the
+% figures get their own wrappers below; the drawings themselves are the report's.
+\usepackage[letterpaper, textwidth=7in, textheight=9.7in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}   % Times
+\renewcommand{\sfdefault}{phv}   % Helvetica, for title and headings
+\usepackage{microtype}
+\usepackage{xcolor}
+
+% ---- packages needed by the report excerpt -------------------
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,bbox}
+\usepackage{subcaption}
+\usepackage{booktabs}         % rules of the table that is commented out below (not in the midterm report)
+\usepackage{wrapfig}
+\usepackage{needspace}       % keeps a wrapped figure from straddling a page break
+\setlength{\columnsep}{20pt}   % gap between a wrapped figure and the text beside it
+\usepackage[super,sort&compress]{natbib}
+\usepackage[colorlinks,allcolors=blue!45!black]{hyperref}
+\usepackage{cleveref}          % load after hyperref
+
+% ---- macros (same as docs/report/main.tex) ------------------
+\newcommand{\Egy}{E_\theta}                 % energy function
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\input{numbers}   % the numbers quoted in the text, written by results.py
+\makeatletter
+\def\input@path{{../report/}}   % \input{figures/...} finds the report's figures
+\makeatother
+
+% ---- headings: sans-serif, bold, left-aligned, unnumbered ----
+\setcounter{secnumdepth}{0}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}{-2.4ex \@plus -.6ex \@minus -.2ex}{0.9ex}{\normalfont\sffamily\bfseries\large\raggedright}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-2ex \@plus -.5ex \@minus -.2ex}{0.6ex}{\normalfont\sffamily\bfseries\normalsize\raggedright}}
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}{1.4ex \@plus .4ex \@minus .2ex}{-0.6em}{\normalfont\sffamily\bfseries\small}}
+\makeatother
+
+% ---- captions and cross-references: "Fig. 1 | ...", "equation (1)" ----
+\DeclareCaptionLabelSeparator{bar}{\,\,|\,\,}
+\captionsetup{font=small, labelfont={bf,sf}, labelsep=bar, justification=justified, singlelinecheck=false}
+\renewcommand{\figurename}{Fig.}
+\captionsetup[subfigure]{font=footnotesize, labelfont=md, labelsep=space, justification=centering, singlelinecheck=true}
+\crefname{figure}{Fig.}{Figs.}
+\Crefname{figure}{Figure}{Figures}
+\crefname{equation}{equation}{equations}
+\Crefname{equation}{Equation}{Equations}
+
+% ---- references: Nature format --------------------------------
+\setcitestyle{citesep={,}}               % superscripts read 1,2 and not 1;2
+\renewcommand{\bibnumfmt}[1]{#1.}        % list labels read "1." and not "[1]"
+\renewcommand{\bibfont}{\normalsize}       % same size as the body text
+\setlength{\bibsep}{0pt plus 1pt}
+
+% ---- title block ---------------------------------------------
+\newcommand{\reportdate}{\number\day~\ifcase\month\or January\or February\or March\or April\or May\or June\or July\or August\or September\or October\or November\or December\fi~\number\year}
+% \metaline{left}{right}: one meta line with a left-aligned and a right-aligned part
+\newcommand{\metaline}[2]{\makebox[\linewidth]{#1\hfill #2}}
+% \titleblock{title}{authors}{meta lines: document type, course, date}
+\newcommand{\titleblock}[3]{%
+  \begingroup
+  \setlength{\parindent}{0pt}\raggedright
+  {\sffamily\bfseries\fontsize{20}{24}\selectfont #1\par}
+  \vspace{10pt}
+  {\sffamily\bfseries\normalsize #2\par}
+  \vspace{4pt}
+  {\sffamily\footnotesize #3\par}
+  \vspace{8pt}{\color{black!25}\hrule height 0.4pt}\vspace{10pt}
+  \endgroup
+}
+% The summary paragraph that opens the report, set in bold.
+\newenvironment{summary}{\noindent\bfseries\ignorespaces}{\par\medskip}
+% End matter (declarations), set at body size with a run-in heading: \begin{declaration}{heading} ... \end{declaration}
+\newenvironment{declaration}[1]{\par\addvspace{2.2ex}\noindent{\sffamily\bfseries #1}\quad\ignorespaces}{\par}
+
+\hypersetup{pdftitle={Training for and Probing Generalizing Invariances in Energy-Based Models: Interim Report}, pdfauthor={Jonas Witt}}
+
+\begin{document}
+\raggedbottom
+
+\titleblock
+  {Training for and Probing Generalizing Invariances in Energy-Based Models}
+  {Jonas Witt}
+  {\metaline{Individual project}{Interim report}\\
+   \metaline{PHYS-240 / Neuro 240}{\reportdate}}
+
+\noindent Humans do not store lossless copies of their perceptual experiences. Instead, the representations we keep must have been optimized for something. Arguably, this is not a single task, since the hallmark of any lossy but well-generalizing representation is to be useful in various decision-making contexts. The example of the coffee mug from my midterm report captures this idea: we can readily recognize it as a mug regardless of its pose (our decision is \emph{invariant}), yet we can still tell its pose and grasp its handle if needed (our representation is \emph{equivariant}). Therefore we argue that the invariance belongs to the process that reads a representation, not to the representation itself.
+
+This work studies the problem computationally and asks whether energy minimization at test time, in an energy-based model \citep{lecun2006tutorial}, can serve as a framework for invariant decision making. Since the midterm report, I have implemented the base model, which learns to classify objects by undoing a transformation, returning them to their usual pose. I have compared its performance against feedforward baselines with different amounts of supervision, across datasets, and under several ablations.
+
+\bigskip
+
+\noindent In this interim report, I would like to focus on two findings. First, naive gradient descent as outlined in the midterm report fails on views far from their usual pose, because the energy landscape is highly non-convex. To address this, a revised inference strategy now descends on smoothed energies, which are computed from the frequencies at which the embedding rotates. Second, these smoothed energies can be learned instead of computed, which leads to a model variant whose results I demonstrate below.
+
+% ============================================================
+% Section 1 condenses ../report/sections/03_method.tex, Section 3.1 (energy,
+% inference through optimization); Section 2 condenses its Section 3.2. The
+% numbers are macros from numbers.tex and Figs. 1 and 3 are fig_landscape.pdf
+% and fig_annealed.pdf, all written by results.py (as is tab_datasets.tex, a
+% table that is commented out).
+% ============================================================
+\section{Approximate Energy Minimization in the Linear Latent Model}
+\label{sec:linear}
+
+% Figure 1: written by results.py from the measurements of measure.py and the test records of the runs.
+\begin{figure}[!b]
+  \centering
+  \includegraphics[width=\linewidth]{fig_landscape}
+  \caption{Descent without and with smoothing. \textbf{a}, Accuracy on MNIST against the rotation of the test view (mean of three seeds). \textbf{b}, Energy of one view rotated by $120^\circ$ along the candidate rotation $t$. Descent from $t=0$ stops in the nearest minimum. \textbf{c}, The same view on the smoothed energies $\Egy^{\sigma}$. Below, the histogram summarizes where the descents of all views rotated by $120^\circ$ stop.}
+  \label{fig:landscape}
+\end{figure}
+In the model of the midterm report (referred to as linear latent model), an encoder $f_\theta$ maps an image $x$ to an embedding $z$, a matrix $\rho(t)$ moves the embedding when the object is transformed by $t$, and each known object has a reference $r$. Recognition minimizes the energy $\Egy(x,t,r)=\lVert\rho(t)\,f_\theta(x)-r\rVert^2$ over $t$ and $r$. In the case of a single transformation operator, rotation in our case, we have $\rho(t)=\exp(tA)$ with a skew-symmetric $A$. Of the 72 coordinates of the embedding $z$, 64 form 32 rotation planes, four at each frequency $m=1,\dots,8$, and 8 do not participate in the rotation. In the experiment below, we train on MNIST digits rotated within $\pm60^\circ$ and test on the full circle. The linear latent model was trained on pairs of rotated views (within $\pm60^\circ$). It was not given information on their absolute pose nor their pairwise rotation angle.
+\bigskip
+
+\noindent In our experiments, naive gradient descent on the energy landscape routinely fails to return a strongly rotated view to its upright position. This is because the quickly rotating coordinates give the energy several minima along $t$ (\cref{fig:landscape}b). Of the views rotated by $120^\circ$, only \PLAINFOUND\% end in the lowest minimum of their energy. Accordingly, the model correctly classifies only \PLAINOUT\% of the views outside its training range compared to \PLAININ\% of the views inside its training range (\cref{fig:landscape}a). Crucially, the energy itself is not the problem: a grid search over rotation angles achieves \GRIDOUT\% outside the training range.
+
+\paragraph{Componentwise Smoothing of the Energy.}
+To repair the descent, we make use of the frequency information already available through the embeddings. We minimize a smoothed energy $\Egy^{\sigma}$. The descent thus first follows the gradient of the coarsest frequencies and progressively adds more frequency information as it continues. A wide smoothing keeps only the slowly rotating coordinates, whose landscape has a single valley (\cref{fig:landscape}c). We start at $\sigma=90^\circ$, halve the width from level to level, and finish on the energy itself. With this iterative minimization, \SMOOTHFOUND\% of the descents on views rotated by $120^\circ$ end in the lowest minimum, and the model recovers a classification accuracy of \SMOOTHIN\% inside and \SMOOTHOUT\% outside the training range. In comparison, a CNN with the same encoder and supervised on the same views achieves \CNNIN\% inside and \CNNOUT\% outside the training range. This gain is an effect of search at test time: the same CNN, shown the test view at 36 rotations and keeping its most confident answer, achieves a classification accuracy of \SEARCHIN\% and \SEARCHOUT\% respectively (\cref{fig:landscape}a).
+
+\section{Learning the Smoothed Landscapes}
+\label{sec:annealed}
+
+% Figure 2: fig_architecture.tikz, after the architecture part of ../report/figures/fig1c_annealed.tikz (Fig. 1c of the report).
+\input{figures/fig1_styles}
+\begin{figure}[!t]
+  \centering
+  \makebox[\linewidth][c]{\input{fig_architecture.tikz}}
+  \caption{Architecture of the annealed model, with the descent on the pose $u$ in violet and the training losses in red.}
+  \label{fig:annealed}
+\end{figure}
+This closed form of the energy smoothing rests on a linear action with known frequencies, and does not generalize to combined transformation operators such as rotation, zoom and shift. However, no closed form is needed to \emph{learn} multiple energy landscapes of different smoothness. A similar idea has been explored by Du et al.\ \citep{du2024ired} in their work on iterative reasoning through energy diffusion, where the model learns a sequence of annealed energy landscapes for reasoning tasks. We adopt their training objective (\cref{fig:annealed}) to demonstrate the feasibility of learning these smoothed energy landscapes. In this experiment, the model has access to a warp function $W(u)$ that undoes a guessed pose $u$ on the image itself. The landscapes over $u$ are learned. A network gives the un-warped view one energy per class, with soft minimum $F_\theta^{k}(x,u)$.
+
+\paragraph{Learning Annealed Landscapes.}
+We learn $K=10$ landscapes $F_\theta^{k}$ with decreasing widths $\sigma_1>\dots>\sigma_K$. Given a training view with the correct un-warp $u^\star$, we sample a level $k$ and noise $\varepsilon\sim\mathcal{N}(0,I)$, and train the slope of the energy at $\tilde u = u^\star+\sigma_k\,\varepsilon$ to match the noise ($\mathcal{L}_{\text{slope}}=\lVert\partial_u F_\theta^{k}(x,\tilde u)-\varepsilon\rVert^2$). These levels play the role of the smoothed energies $\Egy^{\sigma}$ in the linear latent model, but are learned rather than computed. At test time, we start at $u=0$, take three steps on each landscape from the widest to the narrowest, and predict the class with the lowest final energy.
+
+% Figure 3: written by results.py from the test records of the runs.
+\begin{wrapfigure}[20]{r}{3.45in}
+  \centering
+  \vspace{-0.6\baselineskip}
+  \includegraphics[width=3.35in]{fig_annealed}
+  \caption{Accuracy of the annealed energy-based model on MNIST against each kind of change (mean of three seeds, shaded: the range of the training views). Bottom, six test views, each combining a rotation, a zoom and a shift (bold: the one beyond its training span).}
+  \label{fig:results}
+\end{wrapfigure}
+\paragraph{Results.}
+The training views are rotated within $\pm60^\circ$, zoomed by a factor of up to $1.3$ and shifted by up to $3$ pixels (all at once). Each test sets one operator to a value beyond its training range and draws the other two from within their ranges (\cref{fig:results}). On MNIST, a single descent correctly classifies \ANNIN\% of the views inside and \ANNOUT\% outside the training range. Without the descent, the same network reads \NODOUT\% outside. A CNN trained on the same views achieves \VIEWSOUT\% outside.
+% The same numbers as a table, inside and outside the spans (left out to keep the report at two pages):
+%\begin{table}[!t]
+%  \centering
+%  \footnotesize
+%  \caption{Accuracy in percent on test views inside (in) and outside (out) the training spans of rotation, zoom and shift, mean of three seeds. The CNNs have the layers of the annealed network and its training budget.}
+%  \label{tab:datasets}
+%  \input{tab_datasets}
+%\end{table}
+
+\section{Next Steps}
+\label{sec:next}
+
+So far, the learned landscapes search over the parameters of the warp function, not over a learned embedding. Therefore, the last remaining step is to join the two models: a transformation that acts on a learned embedding and is scored by learned landscapes. I have encouraging preliminary results on this hybrid model using rendered 3D objects as the test domain, but it still requires more work. Finally, I will compare the descent with human mental rotation \citep{shepard1971mental} and plan to add additional ablation experiments.
+
+\par\WFclear   % end the wrap of Fig. 3 here: its unused narrow lines would otherwise indent the first line on the next page
+\pagebreak
+
+% Disclosure of AI use, placed before the references and written to the common
+% elements of journal policies (Elsevier, Nature Portfolio, ICMJE): name the
+% tool, state what it was used for, state the human oversight, and take
+% responsibility for the content. Keep the list of tools and uses accurate.
+% (no \vfill here: the text now ends on the third page, where it would leave most of the page empty above the declaration)
+\begin{declaration}{Declaration of generative AI use:}
+In this project so far, I have made use of AI to support several phases of my work: assisting with the search and survey of related literature, discussing and checking the model formulation, implementing and running the experiments, preparing figures, as well as assisting with early drafts of this manuscript and typesetting in LaTeX. Whenever I used AI-assisted content, I carefully reviewed its output and take full responsibility for all of my work.
+\end{declaration}
+
+\bibliographystyle{naturemag}   % Nature format, numbered in order of citation. It carries no author names, so write them out instead of using \citet
+\bibliography{references}   % resolved via BIBINPUTS -> ../shared/ (see latexmkrc)
+
+\end{document}
