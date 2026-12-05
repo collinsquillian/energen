@@ -37,7 +37,8 @@ def train_status(config: str | Path, seed: int) -> str:
     cfg = Config.from_yaml(config)
     cfg.seed = seed
     path = cfg.run_dir
-    if not (path / "checkpoints" / "last.pt").exists() or not (path / "config.yaml").exists():
+    has_artifact = (path / "eval_val.csv").exists() if cfg.family == "clip" else (path / "checkpoints" / "last.pt").exists()
+    if not has_artifact or not (path / "config.yaml").exists():
         return "new"                                         # training starts it afresh
     saved = yaml.safe_load((path / "config.yaml").read_text())
     wanted = cfg.to_dict()

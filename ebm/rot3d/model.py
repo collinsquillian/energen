@@ -99,8 +99,9 @@ class Flat(nn.Module):
         self.features = encoder(a)
         self.to_latent = nn.Linear(self.features.out_features, a.invariant + 3 * a.vectors + 9 * a.matrices)
         self.head = _head(self.to_latent.out_features, a.scale, classes)
-        # where the top points, for the baselines that are given the poses
-        self.pose = nn.Sequential(nn.Linear(self.features.out_features, 512), nn.SiLU(), nn.Linear(512, 512), nn.SiLU(), nn.Linear(512, 3))
+        # where the top points (and zoom/shift units under Sim(3)), for the baselines that are given the poses
+        pose_dim = 6 if (a.zoom_span > 1.0 or a.shift_span > 0.0 or a.pose_zoom > 1.0 or a.pose_shift > 0.0) else 3
+        self.pose = nn.Sequential(nn.Linear(self.features.out_features, 512), nn.SiLU(), nn.Linear(512, 512), nn.SiLU(), nn.Linear(512, pose_dim))
 
     def encode(self, view: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """The latent and the encoder's features."""
@@ -111,22 +112,34 @@ class Flat(nn.Module):
         return -self.head(self.encode(view)[0])           # energies, as the model returns them
 
 
-def build(classes: int, a: Rot3dConfig) -> Latent | Flat:
-    if a.model not in ("latent", "flat"):
-        raise ValueError(f"rot3d.model must be latent or flat, got {a.model!r}")
+def build(classes: int, a: Rot3dConfig):
+    if a.model not in ("latent", "flat", "vol", "sim3"):
+        raise ValueError(f"rot3d.model must be latent, flat, vol or sim3, got {a.model!r}")
     if a.distill and not a.pair_usual:
         raise ValueError("rot3d.distill needs rot3d.pair_usual")
     if a.starts not in (1, 6, 14):
         raise ValueError(f"rot3d.starts must be 1, 6 or 14, got {a.starts}")
     if not 0 <= a.descend_from < a.levels:
         raise ValueError(f"rot3d.descend_from must be a level, 0 to {a.levels - 1}, got {a.descend_from}")
-    if a.rank and a.model != "latent":
-        raise ValueError("rot3d.rank is a loss of the latent model")
+    if a.rank and a.model == "flat":
+        raise ValueError("rot3d.rank is a loss of the latent, vol or sim3 model")
+    if a.nce and a.model not in ("vol", "sim3"):
+        raise ValueError("rot3d.nce is a loss of the vol or sim3 model")
+    if a.model == "vol":
+        from .vol import VolumetricLatent
+        return VolumetricLatent(classes, a)
+    if a.model == "sim3":
+        from .sim3 import Sim3VolumetricLatent
+        return Sim3VolumetricLatent(classes, a)
     return Latent(classes, a) if a.model == "latent" else Flat(classes, a)
 
 
 def slope(model: Latent, z: torch.Tensor, R: torch.Tensor, k: torch.Tensor, train: bool = False):
     """Slope [B, 3] of the any-class energy with respect to a small further turn of the hypothesis R, and the energies there."""
+    chunk = getattr(model, "chunk_eval", 0)
+    if not train and chunk and len(z) > chunk:
+        parts = [slope(model, z[i : i + chunk], R[i : i + chunk], k[i : i + chunk]) for i in range(0, len(z), chunk)]
+        return torch.cat([p[0] for p in parts]), torch.cat([p[1] for p in parts])
     with torch.enable_grad():
         d = torch.zeros(len(z), 3, device=z.device, requires_grad=True)
         out = model.energies(z, (torch.eye(3, device=z.device) + hat(d)) @ R, k)

@@ -112,18 +112,54 @@ class Shapes:
         other.canvas, other.fill = canvas, fill
         return other
 
-    def view(self, idx: torch.Tensor, R: torch.Tensor, chunk: int = 256) -> torch.Tensor:
-        """Objects idx [B] at rotations R [B, 3, 3] -> [B, 1, canvas, canvas] in [0, 1]."""
+    def view(
+        self,
+        idx: torch.Tensor,
+        R: torch.Tensor,
+        chunk: int = 256,
+        zoom: torch.Tensor | None = None,
+        shift: torch.Tensor | None = None,
+        base_scale: float = 1.0,
+    ) -> torch.Tensor:
+        """Objects idx [B] at rotations R [B, 3, 3] -> [B, 1, canvas, canvas] in [0, 1].
+
+        Optional Sim(3) viewport parameters:
+          zoom:       [B] log-zoom zeta = log(gamma)
+          shift:      [B, 2] 2D shift (tx, ty) in half-canvas units (shift_px / (canvas / 2))
+          base_scale: scalar base object radius inside [-1, 1]^3
+        """
         if len(idx) > chunk:                        # the points of a view take far more room than its picture
-            return torch.cat([self.view(idx[i:i + chunk], R[i:i + chunk]) for i in range(0, len(idx), chunk)])
+            return torch.cat([
+                self.view(
+                    idx[i:i + chunk],
+                    R[i:i + chunk],
+                    chunk=chunk,
+                    zoom=None if zoom is None else zoom[i:i + chunk],
+                    shift=None if shift is None else shift[i:i + chunk],
+                    base_scale=base_scale,
+                )
+                for i in range(0, len(idx), chunk)
+            ])
         B, S = len(idx), self.canvas * self.fine
-        p = self.points[idx].float() @ R.transpose(1, 2)
+        pts = self.points[idx].float()
+        if base_scale != 1.0:
+            pts = pts * base_scale
+        p = pts @ R.transpose(1, 2)
+        if zoom is not None:
+            p = p * torch.exp(zoom)[:, None, None]
+        if shift is not None:
+            p = p + F.pad(shift, (0, 1))[:, None, :]
         facing = ((self.normals[idx].float() / 127) * R[:, None, 2, :]).sum(-1).abs().clamp(0, 1)
-        col = ((p[..., 0] + 1) / 2 * S).floor().clamp(0, S - 1).long()
-        row = ((1 - p[..., 1]) / 2 * S).floor().clamp(0, S - 1).long()
+        col_raw = ((p[..., 0] + 1) / 2 * S).floor().long()
+        row_raw = ((1 - p[..., 1]) / 2 * S).floor().long()
+        col = col_raw.clamp(0, S - 1)
+        row = row_raw.clamp(0, S - 1)
         near = ((p[..., 2] + 1) / 2).clamp(0, 1)
         # One number per point that orders by nearness and carries the brightness; the largest of a pixel wins.
         key = 1 + (near * 4095).round() * 256 + (facing * 255).round()
+        if zoom is not None or shift is not None:
+            in_bounds = (col_raw >= 0) & (col_raw < S) & (row_raw >= 0) & (row_raw < S)
+            key = torch.where(in_bounds, key, torch.zeros_like(key))
         cell = (torch.arange(B, device=idx.device)[:, None] * S * S + row * S + col).flatten()
         buf = torch.zeros(B * S * S, device=idx.device).scatter_reduce(0, cell, key.flatten(), "amax", include_self=True)
         # The surface is a cloud, so a fine pixel can miss it and show what lies behind: it takes the

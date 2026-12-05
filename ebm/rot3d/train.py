@@ -92,11 +92,12 @@ def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
         rows = evaluate(net, shapes, ids, a, sigma)
         key = objects if weights == "final" else f"{objects}_{weights}"
         result[key] = {"summary": summary(rows, limit), "rows": rows}
-        records += [{"step": step, "objects": objects, "weights": weights, "model": a.model, "inside": row["tilt"] <= limit,
+        records += [{"step": step, "objects": objects, "weights": weights, "model": a.model,
+                     "inside": row.get("inside", row["tilt"] <= limit),
                      **{k: v for k, v in row.items() if k != "by_class"}} for row in rows]
         log.info(f"{key} objects, tilt up to {limit:.0f} / beyond:  " + show(result[key]["summary"]))
     run.write_eval("val", pd.DataFrame(records))
-    if a.model == "latent":
+    if a.model in ("latent", "vol"):
         # The standard look at a run: where the descent of its test leaves tilted views, by class.
         # A page that fails must not cost the run: its numbers above are already written.
         try:

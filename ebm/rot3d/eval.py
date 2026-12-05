@@ -49,6 +49,9 @@ def evaluate(model: Latent | Flat, shapes: Shapes, objects: torch.Tensor, a: Rot
     equiv             how far the turned-back latent of the view is from the latent of the standing object
     by_class          the shares by class
     """
+    if a.model == "sim3" or (isinstance(model, Flat) and (a.zoom_span > 1.0 or a.shift_span > 0.0 or a.pose_zoom > 1.0 or a.pose_shift > 0.0)):
+        from .sim3 import evaluate_sim3
+        return evaluate_sim3(model, shapes, objects, a, sigma, seed)
     device, N, y = shapes.device, len(objects), shapes.y[objects]
     member = F.one_hot(y, len(shapes.classes)).float()
     by_class = lambda flag: ((flag.float()[:, None] * member).sum(0) / member.sum(0).clamp_min(1)).tolist()
@@ -91,6 +94,9 @@ def evaluate(model: Latent | Flat, shapes: Shapes, objects: torch.Tensor, a: Rot
 
 def summary(rows: list[dict], limit: float) -> dict[str, float]:
     """Every number of the records, averaged over the tilts up to `limit` degrees (`_in`) and beyond (`_out`)."""
+    if rows and "op" in rows[0]:
+        from .sim3 import summary_sim3
+        return summary_sim3(rows)
     out = {}
     for key in KEYS:
         if key in rows[0]:
@@ -102,6 +108,9 @@ def summary(rows: list[dict], limit: float) -> dict[str, float]:
 
 def show(s: dict[str, float]) -> str:
     """A summary as one line, up to the limit / beyond it; shares in per cent."""
+    if "joint_ood" in s or "zoom_out" in s:
+        from .sim3 import show_sim3
+        return show_sim3(s)
     cell = lambda k: (f"{s[k + '_in']:.2f}/{s[k + '_out']:.2f}" if k == "equiv" else f"{s[k + '_in']:.1f}/{s[k + '_out']:.1f}" if k == "left_deg"
                       else f"{100 * s[k + '_in']:.1f}/{100 * s[k + '_out']:.1f}")
     return "  ".join(f"{k} {cell(k)}" for k in KEYS if f"{k}_in" in s)

@@ -35,6 +35,12 @@ def pair_views(shapes: Shapes, g: torch.Generator, batch: int, limit: float, pai
 
 
 def training_losses(model: Latent | Flat, shapes: Shapes, a: Rot3dConfig, sigma: torch.Tensor, seed: int, step: int) -> dict[str, torch.Tensor]:
+    if a.model == "vol":
+        from .vol import training_losses_vol
+        return training_losses_vol(model, shapes, a, sigma, seed, step)
+    if a.model == "sim3" or (isinstance(model, Flat) and (a.zoom_span > 1.0 or a.shift_span > 0.0 or a.pose_zoom > 1.0 or a.pose_shift > 0.0)):
+        from .sim3 import training_losses_sim3
+        return training_losses_sim3(model, shapes, a, sigma, seed, step)
     g, device, batch = utils.generator(seed, 1, step), shapes.device, a.batch
     limit, pose_limit = math.radians(a.label_tilt), math.radians(a.pose_tilt)
     n1, n2, top = (torch.tensor(v, device=device) for v in (N1, N2, TOP))
@@ -118,7 +124,12 @@ def total(out: dict[str, torch.Tensor], a: Rot3dConfig) -> torch.Tensor:
     """The slope and class losses have weight 1."""
     loss = out.get("slope", 0) + out["classify"] + a.distill * out.get("distill", 0)
     loss = loss + a.contrast * out.get("contrast", 0) + a.regress * out.get("regress", 0) + a.rank * out.get("rank", 0)
+    if a.nce:
+        loss = loss + a.nce * out.get("nce", 0)
     if "trans" in out:
-        loss = loss + a.pairs * (out["auto"] + out["pred"] + a.match * out["trans"])
+        recon = out["auto"] + out["pred"]
+        if a.per_area:
+            recon = recon * (32 / a.decode) ** 2
+        loss = loss + a.pairs * (recon + a.match * out["trans"])
     return loss
 

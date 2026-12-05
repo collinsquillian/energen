@@ -95,14 +95,18 @@ def build(name: str, sh: Shapes, model: Latent, a: Rot3dConfig, sigma: torch.Ten
     d, steps, out_dir = sh.device, a.descent_steps, Path(out_dir)
     fine = sh if sh.canvas >= 64 else sh.at(64, 5)      # small views are drawn finer here, for reading only
     g = torch.Generator().manual_seed(seed)
-    M, top = len(sh.val), torch.tensor(TOP, device=d)
+    val = sh.val
+    if a.eval_objects < len(val):                       # smoke checks (--images): stratified subset keeping every class present
+        per = max(1, a.eval_objects // len(sh.classes))
+        val = torch.cat([val[sh.y[val] == c][:per] for c in range(len(sh.classes))])
+    M, top = len(val), torch.tensor(TOP, device=d)
     Z, Y, OBJ, GIVEN, DEG = [], [], [], [], []
     for degrees in [t for t in TILTS if t > a.label_tilt]:
         for direction in DIRECTIONS.values():
             heading = 2 * math.pi * torch.rand(M, generator=g).to(d)
             T = tilt(torch.full((M,), math.radians(degrees), device=d), torch.full((M,), direction, device=d))
             R = T @ usual(heading)
-            Z.append(model.prepare(sh.view(sh.val, R))), Y.append(sh.y[sh.val]), OBJ.append(sh.val), GIVEN.append(R)
+            Z.append(model.prepare(sh.view(val, R))), Y.append(sh.y[val]), OBJ.append(val), GIVEN.append(R)
             DEG.append(torch.full((M,), degrees))
     Z, Y, OBJ, GIVEN, DEG = (torch.cat(x) for x in (Z, Y, OBJ, GIVEN, DEG))
     N = len(Z)
@@ -173,10 +177,10 @@ def build(name: str, sh: Shapes, model: Latent, a: Rot3dConfig, sigma: torch.Ten
     classes, full = [], lambda v: torch.full((3,), v, device=d)
     for c, cname in enumerate(sh.classes):
         m = Yc == c
-        obj = sh.val[sh.y[sh.val] == c][0].expand(9)
+        obj = val[sh.y[val] == c][0].expand(9)
         R = torch.cat([usual(torch.tensor(HEADINGS, device=d) * math.pi / 180),
                        tilt(full(math.radians(30)), torch.tensor(list(DIRECTIONS.values()), device=d)) @ usual(full(0.6))])
-        classes.append({"name": cname.replace("_", " "), "objects": int((sh.y[sh.val] == c).sum()), **stats(m), **sample(m, drawn, traced),
+        classes.append({"name": cname.replace("_", " "), "objects": int((sh.y[val] == c).sum()), **stats(m), **sample(m, drawn, traced),
                         "defined": [png(v[0]) for v in fine.view(obj, R)], "ex": {k: examples(m & kind(k)) for k in ("stand", "side", "down")}})
     everything = torch.ones(N, dtype=torch.bool)
     data = {"run": name, "objects": M, "views": N, "label_tilt": a.label_tilt, "steps": steps, "headings": HEADINGS, "leans": list(DIRECTIONS),

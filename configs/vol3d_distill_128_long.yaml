@@ -1,0 +1,49 @@
+# Overnight convergence run: 3x training length (72,000 steps) of the flagship vol3d_distill_128 model, evaluated every 6,000 steps.
+family: rot3d
+name: vol3d_distill_128_long
+seed: 0
+device: auto
+out_dir: ./experiments
+group: rot3d/vol3d
+
+data:
+  dataset: modelnet10
+  root: ./data
+  split_seed: 0
+
+rot3d:
+  model: vol
+  canvas: 128
+  points: 65536
+  fill: 5
+  stem: 2
+  label_tilt: 30.0
+  pose_tilt: 180.0
+  pair_usual: true
+  distill: 1.0
+  scale: 2
+  vol_channels: 16
+  decode: 32
+  levels: 10
+  wide: 90.0
+  narrow: 2.0
+  pairs: 1.0
+  match: 10.0
+  rank: 1.0
+  nce: 1.0
+  per_area: false
+  far: 30.0
+  steps: 72000
+  batch: 256
+  lr: 0.001
+  lr_ramp: 200
+  ema: 0.999
+  log_every: 500
+  checkpoint_every: 1000
+  eval_every: 6000
+  starts: 6
+  descend_from: 3
+  descent_steps: 3
+  eval_objects: 800
+  close: 10.0
+  split_tilt: null
