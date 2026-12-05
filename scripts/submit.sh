@@ -1,11 +1,12 @@
 #!/bin/bash
 # Train one config and, once every training job has succeeded, evaluate on the test
 # split and build the report. Run on the login node, from inside energen/:
-#   bash scripts/submit.sh configs/linear_supervised.yaml           # the seed in the config
+#   bash scripts/submit.sh configs/linear_supervised.yaml           # seed 0 (scripts/slurm_job.sh's default)
 #   bash scripts/submit.sh configs/annealed_supervised.yaml 0 1 2   # one training job per seed
 # The evaluation and the report are submitted right away and wait for the jobs before
-# them. If one of those fails, Slurm cancels them. The four runs of the paper with all
-# their evaluations are submitted together by scripts/submit_paper.sh.
+# them. If one of those fails, Slurm cancels them. The evaluation is the default one only
+# (no --starts, no --references). A whole list of runs with all their evaluations is
+# submitted by scripts/submit_paper.sh.
 set -euo pipefail
 CONFIG="${1:?usage: bash scripts/submit.sh <config.yaml> [seed ...]}"
 shift

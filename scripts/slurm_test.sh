@@ -8,7 +8,7 @@
 #   sbatch scripts/slurm_test.sh
 #   tail -f experiments/slurm-<jobid>.out
 # Runs go to experiments/test/<list>/<group>/<name>/, figures and tables to experiments/test/<list>/results/
-# (list: paper, fashion, kmnist, cifar, rot3d, rot3d_long); every check starts them afresh. The numbers mean nothing. On another machine: DEVICE=mps bash scripts/slurm_test.sh
+# (list: the name of the runs file, e.g. paper, cifar, stl10, rot3d, vol3d, sim3d); every check starts them afresh. The numbers mean nothing. On another machine: DEVICE=mps bash scripts/slurm_test.sh
 # Another list of runs: sbatch --export=ALL,RUNS_FILE=scripts/fashion_runs.sh scripts/slurm_test.sh
 #SBATCH --job-name=energen-test
 #SBATCH --partition=gpu

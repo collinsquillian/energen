@@ -13,6 +13,9 @@
 #     - sim3d_cnn_spans_128:        + upright-pair logit distillation on in-span zoom/shift (matches extrap_128)
 #     - sim3d_cnn_fullpose_128:     + upright-pair logit distillation on full 1.5x / +-6px poses (matches fullpose_128)
 #     - sim3d_cnn_every_pose_128:   oracle upper bar labelled across full 180 deg / 1.5x / +-6px range
+# scripts/launch_all.sh launches the same eleven runs and the four CLIP jobs from its own list (scripts/paper_suite.py,
+# SIM3D_TRAINS and SIM3D_CLIPS; `--sim3d` for this block alone). This file is read by tests/test_sim3d.py and, by hand,
+# by submit_paper.sh and slurm_test.sh like scripts/rot3d_runs.sh: RUNS_FILE=scripts/sim3d_runs.sh bash scripts/submit_paper.sh
 RUNS=(sim3d_vol_nodistill_128
       sim3d_vol_extrap_128
       sim3d_vol_fullpose_128
@@ -25,7 +28,8 @@ RUNS=(sim3d_vol_nodistill_128
       sim3d_cnn_fullpose_128
       sim3d_cnn_every_pose_128)
 
-# Dedicated GPU CLIP baselines evaluated on the exact same 128 px Sim(3) test views (scripts/slurm_clip.sh):
+# CLIP baselines on the same 128 px Sim(3) test views. Not read by submit_paper.sh (it trains RUNS only); launch_all.sh
+# runs them as array tasks, and by hand: sbatch scripts/slurm_clip.sh configs/<name>.yaml [seed]
 CLIP_RUNS=(clip_b32_sim3d_128
            clip_b32_sim3d_128_probe
            clip_l14_sim3d_128

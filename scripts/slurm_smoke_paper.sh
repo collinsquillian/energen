@@ -1,6 +1,8 @@
 #!/bin/bash
-# Fast 10-minute end-to-end smoke check on 1 GPU before launching the full 228-job array:
-# verifies 2D linear, 2D annealed (resnet96), 3D Sim(3) 128px (vol + flat), and CLIP Sim(3).
+# Fast end-to-end smoke check on 1 GPU (15 min limit) that scripts/launch_all.sh submits before its arrays
+# (228 trainings from scratch at three seeds): trains and evaluates the linear model on MNIST and the annealed
+# model with the residual network at 96 px (STL-10), trains the Sim(3) model (rot3d.model: sim3) and its flat
+# CNN at 128 px, runs CLIP zero-shot, and builds a report; everything in experiments/_smoke_check/, deleted after.
 #SBATCH --job-name=energen-smoke
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
