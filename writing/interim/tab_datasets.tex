@@ -1,0 +1,15 @@
+% written by results.py; regenerate rather than edit
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{2}{c}{MNIST} & \multicolumn{2}{c}{Fashion-MNIST} & \multicolumn{2}{c}{KMNIST} & \multicolumn{2}{c}{CIFAR-10} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9}
+ & in & out & in & out & in & out & in & out \\
+\midrule
+CNN, same views & 99.0 & 69.6 & 89.6 & 38.6 & 95.6 & 45.2 & 60.3 & 40.0 \\
+CNN, every tested pose & 96.7 & 96.7 & 86.5 & 85.9 & 92.6 & 91.4 & 56.0 & 55.2 \\
+\midrule
+Annealed model, one descent & 97.3 & 95.1 & 86.1 & 83.4 & 92.5 & 88.8 & 57.2 & 51.0 \\
+Annealed model, four starts & 96.6 & 96.2 & 86.6 & 85.1 & 93.5 & 91.9 & 56.4 & 55.6 \\
+\quad pose withheld in training & 96.3 & 96.0 & 83.6 & 81.5 & 90.6 & 88.1 & 53.1 & 51.4 \\
+\bottomrule
+\end{tabular}

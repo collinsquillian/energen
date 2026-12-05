@@ -1,0 +1,54 @@
+% The architecture of the annealed model for the interim report, drawn across the text width (17.8 cm).
+% After the left part of ../report/figures/fig1c_annealed.tikz (Fig. 1c of the report); the landscapes that
+% figure sketches are shown measured in Fig. 1 here. Needs ../report/figures/fig1_styles.tex.
+% Colours as there: blue network, violet transformation and descent, red losses.
+\begin{tikzpicture}[sq, font=\footnotesize,
+    lbl/.style={font=\footnotesize, text=black!65},
+    warp/.style={actcol, fill=violet!12, minimum size=9.5mm, inner sep=0pt, line width=0.6pt,
+                 font=\small, text=violet!70!black},
+    net/.style={enc, minimum height=8mm, minimum width=13mm, font=\small},
+    fe/.style={draw=black!60, fill=black!5, rounded corners=2pt, inner sep=4pt, line width=0.5pt, font=\small},
+    los/.style={loss, font=\small, inner sep=2.5pt, anchor=west, minimum width=13mm, minimum height=5.2mm},
+    upd/.style={->, line width=0.7pt, violet!70!black, rounded corners=3pt},
+    on/.style={fill=white, inner sep=2pt}]
+  % the view: the mug turned, smaller and off centre
+  \draw[fill=white, line width=0.5pt] (-0.47,-0.47) rectangle (0.47,0.47);
+  \begin{scope}[shift={(0.11,-0.10)}, scale=1.0]\mugshape{-70}\end{scope}
+  \node[above=1pt] at (0,0.47) {\small $x$};
+  \node[lbl, below=1pt] at (0,-0.47) {view};
+  % the warp (built in, as the text says)
+  \node[warp] (w) at (2.0,0) {$W(u)$};
+  \node[lbl, above=1pt] at (w.north) {warp};
+  \draw[flow] (0.52,0) -- (w);
+  % the view with the guess u undone
+  \draw[fill=white, line width=0.5pt] (3.53,-0.47) rectangle (4.47,0.47);
+  \begin{scope}[shift={(4.03,0)}, scale=1.35]\mugshape{-20}\end{scope}
+  \node[above=1pt] at (4.0,0.47) {\small $W(u)\,x$};
+  \node[lbl, below=1pt] at (4.0,-0.47) {guess $u$ undone};
+  \draw[flow] (w) -- (3.48,0);
+  % the network, told the level
+  \node[net] (h) at (5.95,0) {$h_\theta$};
+  \draw[flow] (4.52,0) -- (h);
+  \node[lbl] (k) at (5.95,1.02) {level $k$};
+  \draw[flow, black!50] (k) -- (h);
+  % one energy per class; the lowest is the prediction
+  \draw[line width=0.5pt, black!60] (7.5,0.56) -- (7.5,-0.56);
+  \foreach \i/\l/\c in {0/0.56/black!30, 1/0.40/black!30, 2/0.14/blue!55!black, 3/0.50/black!30, 4/0.33/black!30}
+    \fill[\c] (7.5,{0.52-0.22*\i}) rectangle ++(\l,-0.15);
+  \draw[flow] (h) -- (7.42,0);
+  \node[below=0pt] at (7.85,-0.56) {\small $\hat y=\arg\min_c E^{k}_\theta(c)$};
+  % the energy of any class
+  \node[fe] (F) at (10.3,0) {$F^{k}_\theta(x,u)$};
+  \draw[flow] (8.2,0) -- (F) node[midway, above=0pt, lbl] {soft min};
+  % the descent on u
+  \draw[upd] (F.south) -- (10.3,-1.40) -- (2.0,-1.40) -- (w.south);
+  \node[on, text=violet!70!black] at (4.3,-1.40) {\small $u\leftarrow u-\sigma_k\,\partial_u F^{k}_\theta$};
+  \node[on, lbl] at (7.95,-1.40) {three steps per level, $k=1,\dots,K$};
+  % losses, boxes of one width; what each asks for is in the text
+  \node[los] (lc) at (12.2,0.95) {$\mathcal{L}_{\text{class}}$};
+  \draw[cmp] (7.78,0.60) -- (7.78,0.95) -- (lc.west);
+  \node[los] (lf) at (12.2,0) {$\mathcal{L}_{\text{far}}$};
+  \draw[cmp] (F) -- (lf);
+  \node[los] (ls) at (12.2,-0.85) {$\mathcal{L}_{\text{slope}}$};
+  \draw[cmp] (10.3,-0.85) -- (ls);
+\end{tikzpicture}
