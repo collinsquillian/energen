@@ -247,7 +247,7 @@ def test_every_run_of_every_list_is_kept_in_a_group_of_its_dataset():
     for f in sorted((ROOT / "scripts").glob("*_runs.sh")):
         for name in listed(f.name.removesuffix("_runs.sh")):
             group = Config.from_yaml(ROOT / f"configs/{name}.yaml").group
-            dataset = "rot3d" if name.startswith("rot3d_") else next((s for s in ("fashion", "kmnist", "cifar") if name.endswith("_" + s)), "mnist")
+            dataset = "rot3d" if name.startswith("rot3d_") else next((s for s in ("fashion", "kmnist", "cifar", "stl10") if name.endswith("_" + s)), "mnist")
             assert group.split("/")[0] == dataset and len(group.split("/")) == 2, (name, group)
 
 
@@ -378,4 +378,4 @@ def test_fetch_runs_as_a_script_without_the_package():
     import subprocess, sys
     out = subprocess.run([sys.executable, "-I", str(ROOT / "ebm/fetch.py"), "--help"],
                          capture_output=True, text=True, check=True).stdout
-    assert "kmnist" in out and "fashion_mnist" in out and "cifar10" in out
+    assert "kmnist" in out and "fashion_mnist" in out and "cifar10" in out and "stl10" in out

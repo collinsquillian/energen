@@ -34,9 +34,9 @@ def _rotation(lo: float, hi: float, step: float | None):
 
 @dataclass
 class DataConfig:
-    dataset: str = "mnist"            # mnist | fashion_mnist | kmnist | cifar10; modelnet10 for family rot3d
+    dataset: str = "mnist"            # mnist | fashion_mnist | kmnist | cifar10 | stl10; modelnet10 for family rot3d
     root: str = "./data"
-    canvas: int = 32                  # 28x28 images are zero-padded to canvas x canvas
+    canvas: int = 32                  # 28x28 images are zero-padded to canvas x canvas; larger ones (stl10: 96x96) are reduced to it
     mask: str = "circular"            # circular | none; the same disc on every view
     # A view is drawn from the upright image smoothed by `smooth` pixels, each pixel the mean
     # of samples x samples points. Without both, only rotated views are blurred and
@@ -206,6 +206,9 @@ class AnnealedConfig:
     narrow: float = 2 / 90            # the narrowest: 2 degrees of turn
 
     scale: int = 1                    # multiplies the network's channels and widths
+    # plain: three convolutions that each halve the image, then dense layers (sized for digits at 32 pixels).
+    # resnet: a residual network that keeps the full image through its first convolutions (photos, larger images).
+    net: str = "plain"
 
     # --- objective; the slope loss has weight 1 ---
     classify: float = 1.0             # cross-entropy over the class energies at the noised un-warp
@@ -522,6 +525,8 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             a.pop("labels", None)
         if a.get("beyond") is None:
             a.pop("beyond", None)
+        if a.get("net", "plain") == "plain":              # runs from before there was a second network
+            a.pop("net", None)
     if "rot3d" in cfg:
         r = cfg["rot3d"]
         r.pop("eval_every", None)                         # how often the test is looked at, not what is trained
