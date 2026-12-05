@@ -25,6 +25,7 @@ import hashlib
 import shutil
 import subprocess
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -64,15 +65,35 @@ NAMES = sorted(SOURCES) + sorted(ARCHIVES)
 
 def _download(url: str, to: Path) -> None:
     """The file at url, written to `to` piece by piece: by urllib, else by curl."""
+    print(f"  downloading {url} -> {to}", flush=True)
     try:
         with urllib.request.urlopen(url, timeout=60) as response, open(to, "wb") as out:
-            shutil.copyfileobj(response, out, 1 << 20)
+            total = int(response.headers.get("Content-Length") or 0)
+            done, t0 = 0, time.monotonic()
+            last = t0
+            while True:
+                chunk = response.read(1 << 20)
+                if not chunk:
+                    break
+                out.write(chunk)
+                done += len(chunk)
+                now = time.monotonic()
+                if now - last >= 2.0:
+                    rate = (done / 2 ** 20) / max(now - t0, 1e-6)
+                    if total:
+                        print(f"    {done / 2 ** 20:.1f} / {total / 2 ** 20:.1f} MB ({100 * done / total:.0f}%, {rate:.1f} MB/s)", flush=True)
+                    else:
+                        print(f"    {done / 2 ** 20:.1f} MB ({rate:.1f} MB/s)", flush=True)
+                    last = now
+            elapsed = max(time.monotonic() - t0, 1e-6)
+            print(f"    downloaded {done / 2 ** 20:.1f} MB in {elapsed:.1f}s ({(done / 2 ** 20) / elapsed:.1f} MB/s)", flush=True)
     except OSError as e:                                           # URLError is one
         if shutil.which("curl") is None:
             raise
-        done = subprocess.run(["curl", "-fsSL", "--max-time", "3600", "-o", str(to), url], capture_output=True)
-        if done.returncode:
-            raise OSError(f"{e}; curl: {done.stderr.decode(errors='replace').strip()}") from e
+        print(f"  urllib failed ({e}); trying curl...", flush=True)
+        done_proc = subprocess.run(["curl", "-fL", "--progress-bar", "--max-time", "3600", "-o", str(to), url])
+        if done_proc.returncode:
+            raise OSError(f"{e}; curl exited with code {done_proc.returncode}") from e
 
 
 def _md5(path: Path) -> str:
@@ -99,15 +120,21 @@ def present(name: str, root: str | Path) -> bool:
 
 def _get(mirrors: list[str], name: str, md5: str, archive: Path) -> None:
     """archive, from the first mirror whose copy has the checksum; written whole or not at all."""
-    if archive.exists() and _md5(archive) == md5:
-        return
+    if archive.exists():
+        print(f"  checking checksum of existing {archive}...", flush=True)
+        if _md5(archive) == md5:
+            print(f"  checksum ok: {archive}", flush=True)
+            return
+        print(f"  checksum mismatch on {archive}; re-downloading", flush=True)
     errors, part = [], archive.with_name(archive.name + ".part")
     for mirror in mirrors:
         try:
             _download(mirror + name, part)
+            print(f"  verifying checksum of {part}...", flush=True)
             if _md5(part) != md5:
                 raise OSError("checksum does not match")
         except OSError as e:                                      # URLError is one
+            print(f"  mirror failed ({mirror}): {e}", flush=True)
             errors.append(f"{mirror}: {e}")
             part.unlink(missing_ok=True)
             continue
@@ -124,6 +151,7 @@ def _fetch_archive(name: str, root: str | Path) -> bool:
     root.mkdir(parents=True, exist_ok=True)
     archive = root / archive_name
     _get(mirrors, archive_name, md5, archive)
+    print(f"  unpacking {archive} -> {root / folder}...", flush=True)
     staging = root / f"{folder}.part"
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir()
@@ -174,7 +202,8 @@ if __name__ == "__main__":
     p.add_argument("names", nargs="+", choices=NAMES)
     args = p.parse_args()
     for name in args.names:
+        print(f"checking {name}...", flush=True)
         fetched = fetch(name, args.root)
         folder = _where(name, args.root)[0]
         size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and f.suffix != ".gz") / 2 ** 20
-        print(f"{name:14s} {'downloaded' if fetched else 'already there':14s} {folder}  ({size:.0f} MB)")
+        print(f"{name:14s} {'downloaded' if fetched else 'already there':14s} {folder}  ({size:.0f} MB)", flush=True)

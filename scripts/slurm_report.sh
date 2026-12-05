@@ -17,4 +17,4 @@
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"    # uv
 
-uv run energen report "$@"
+uv run --no-sync energen report "$@"

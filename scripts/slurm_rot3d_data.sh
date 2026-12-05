@@ -15,4 +15,4 @@
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"    # uv
 
-uv run python -m ebm.rot3d.prep --root ./data --points "${POINTS:-65536}" --workers 8
+.venv/bin/python -m ebm.rot3d.prep --root ./data --points "${POINTS:-65536}" --workers 8

@@ -22,8 +22,8 @@ EVALS=()
 # any run that hits a shorter partition limit resumes cleanly from checkpoints/last.pt when launched again).
 TIME="${TIME:-1-00:00:00}"
 
-# steps of a run in the short smoke check (scripts/slurm_test.sh): ~12 minutes total on one GPU
-CHECK_STEPS=100
+# steps of a run in the short smoke check (scripts/slurm_test.sh, 10 min max)
+CHECK_STEPS=10
 
 # where `energen report` writes: results/vol3d/tables/rot3d_val.{tex,txt}
 REPORT=(--results results/vol3d)

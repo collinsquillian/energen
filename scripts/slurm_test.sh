@@ -1,9 +1,8 @@
 #!/bin/bash
 # A short pass through everything scripts/submit_paper.sh runs, in one job on one GPU
-# node: train every configuration of the paper for a moment (2 epochs or 500 steps; a list of
-# runs may set CHECK_STEPS),
-# run each test evaluation on 200 images, build the report. About half an hour for 22
-# runs (the longest lists hold 28). From inside energen/, after `uv sync` and
+# node (10 min max): train every configuration briefly (1 epoch or 20 steps; a list of
+# runs may set CHECK_STEPS / CHECK_EPOCHS / CHECK_IMAGES), run each test evaluation on
+# a small sample, and build the report. From inside energen/, after `uv sync` and
 # `uv run energen data --config configs/linear_supervised.yaml`:
 #   mkdir -p experiments
 #   sbatch scripts/slurm_test.sh
@@ -16,7 +15,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=28G
-#SBATCH --time=02:00:00
+#SBATCH --time=00:10:00
 #SBATCH --output=experiments/slurm-%j.out
 
 set -euo pipefail
@@ -32,12 +31,12 @@ echo "node=$(hostname) gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader 2
 for name in "${RUNS[@]}"; do
   echo "== train $name  $(date +%T)"
   uv run energen train --config "configs/$name.yaml" --out-dir "$out" --seed 0 \
-         --epochs 2 --steps "${CHECK_STEPS:-500}" --images 200 --device "$DEVICE"
+         --epochs "${CHECK_EPOCHS:-1}" --steps "${CHECK_STEPS:-20}" --images "${CHECK_IMAGES:-40}" --device "$DEVICE"
 done
 for line in ${EVALS[@]+"${EVALS[@]}"}; do
   echo "== eval ${line/|/ }  $(date +%T)"
   # shellcheck disable=SC2086  # the arguments of energen eval are split on purpose
-  uv run energen eval --run "${line%%|*}" --out-dir "$out" --images 200 --device "$DEVICE" ${line#*|}
+  uv run energen eval --run "${line%%|*}" --out-dir "$out" --images "${CHECK_IMAGES:-40}" --device "$DEVICE" ${line#*|}
 done
 echo "== report  $(date +%T)"
 uv run energen report --runs "${RUNS[@]}" --out-dir "$out" --results "$out/results"

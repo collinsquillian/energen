@@ -231,6 +231,14 @@ def report(args: argparse.Namespace) -> None:
         print(path)
 
 
+def status(args: argparse.Namespace) -> None:
+    """Print live Slurm queue status, per-job ETAs, and unstarted/stopped task summary (no torch loaded)."""
+    from .status import show_status
+
+    root = Path(__file__).resolve().parents[1]
+    print(show_status(root, Path(args.out_dir), Path(args.manifest_dir), show_all_pending=args.all))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="energen", description="energen experiments; run from inside energen/")
     sub = p.add_subparsers(dest="command", required=True)
@@ -294,6 +302,12 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--results", default="./results")
     r.add_argument("--paper", help="also copy the output into this folder, e.g. writing/report")
     r.set_defaults(func=report)
+
+    st = sub.add_parser("status", help="live Slurm ETAs, completion counts, and unstarted/stopped task overview")
+    st.add_argument("--out-dir", default="./experiments")
+    st.add_argument("--manifest-dir", default="./experiments/manifests")
+    st.add_argument("--all", action="store_true", help="list every individual unstarted task")
+    st.set_defaults(func=status)
 
     args = p.parse_args(argv)
     args.func(args)
