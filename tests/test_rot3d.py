@@ -15,7 +15,7 @@ import yaml
 from ebm import existing, utils
 from ebm.config import Config
 from ebm.rot3d import prep
-from ebm.rot3d.eval import evaluate, summary
+from ebm.rot3d.eval import evaluate
 from ebm.rot3d.losses import total, training_losses
 from ebm.rot3d.model import Latent, build, descents, levels, lowest, slope, starts
 from ebm.rot3d.train import train

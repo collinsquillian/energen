@@ -15,8 +15,8 @@ from ebm.annealed import (Net, Uprights, Warp, any_class, conditions, descend, d
                           left_over, levels, slope, summary, toward, training_losses)
 from ebm.cli import main
 from ebm.config import AnnealedConfig, Config, DataConfig, WarpKind
-from ebm.data import BaseImages, Renderer, Rotation, disc_mask, sources
-from ebm.results import Run, find_runs, report
+from ebm.data import BaseImages, Renderer, Rotation, disc_mask
+from ebm.results import Run, find_runs
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = logging.getLogger("test")

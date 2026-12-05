@@ -11,13 +11,12 @@ import yaml
 
 from ebm import existing, utils
 from ebm.annealed.energy import any_class
-from ebm.config import Config, Rot3dConfig, resumable, same_run
+from ebm.config import Config, resumable, same_run
 from ebm.results import find_runs, report
 from ebm.rot3d.losses import total, training_losses
 from ebm.rot3d.model import Flat, build, levels
 from ebm.rot3d.sim3 import (
     Sim3VolumetricLatent,
-    descents_sim3,
     sim3_compose,
     sim3_inv,
     slope_sim3,
