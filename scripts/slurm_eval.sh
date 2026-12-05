@@ -21,4 +21,4 @@ shift
 export PATH="$HOME/.local/bin:$PATH"    # uv
 
 echo "node=$(hostname) gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
-uv run energen eval --run "$NAME" --device cuda "$@"
+uv run --no-sync energen eval --run "$NAME" --device cuda "$@"

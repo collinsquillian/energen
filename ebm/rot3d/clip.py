@@ -39,18 +39,24 @@ class Clip:
     def __init__(self, c: ClipConfig, device: torch.device, cache_dir: str | Path | None = None):
         import open_clip                                      # only this family needs it; the weights are downloaded once
 
-        kwargs = {"cache_dir": str(cache_dir)} if cache_dir is not None else {}
+        pretrained_src = c.pretrained
+        if cache_dir is not None and c.pretrained == "openai":
+            direct = Path(cache_dir) / f"{c.arch}_openai.safetensors"
+            if direct.is_file():
+                pretrained_src = str(direct)
+
+        kwargs = {"cache_dir": str(cache_dir)} if (cache_dir is not None and pretrained_src == c.pretrained) else {}
         with warnings.catch_warnings():                       # weights of another activation than the model's load, and read worse
             warnings.filterwarnings("error", message="QuickGELU mismatch")
             try:
-                self.model = open_clip.create_model_and_transforms(c.arch, pretrained=c.pretrained, device=device, **kwargs)[0].eval()
+                self.model = open_clip.create_model_and_transforms(c.arch, pretrained=pretrained_src, device=device, **kwargs)[0].eval()
             except Exception:
                 if cache_dir is None:
                     raise
                 prev = os.environ.get("HF_HUB_OFFLINE")
                 os.environ["HF_HUB_OFFLINE"] = "1"
                 try:
-                    self.model = open_clip.create_model_and_transforms(c.arch, pretrained=c.pretrained, device=device, **kwargs)[0].eval()
+                    self.model = open_clip.create_model_and_transforms(c.arch, pretrained=pretrained_src, device=device, **kwargs)[0].eval()
                 finally:
                     if prev is None:
                         os.environ.pop("HF_HUB_OFFLINE", None)

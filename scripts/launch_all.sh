@@ -1,107 +1,228 @@
 #!/bin/bash
-# Every run of the paper on MNIST, FashionMNIST, KMNIST and CIFAR-10, and the runs on objects
-# under 3D rotation (ModelNet10, scripts/rot3d_runs.sh and, ten times as long, scripts/rot3d_long_runs.sh),
-# from one command, on the login node, inside a clone of this repo:
-#   bash scripts/launch_all.sh              # seeds 0 1 2
-#   bash scripts/launch_all.sh 0 1 2 3 4    # other seeds
-#   bash scripts/launch_all.sh --3d         # only the runs on objects under 3D rotation (both lists); seeds may follow
-#   NO_CHECK=1 bash scripts/launch_all.sh   # without the short check
-#   TIME=1-00:00:00 bash scripts/launch_all.sh --3d    # another time limit for the long 3D runs (see rot3d_long_runs.sh)
+# Master Clean-Slate Paper Launcher (hard cap: MAX_PARALLEL=150 concurrent GPU nodes).
+# Recomputes 100% of the paper's experiments from scratch across:
+#   Block I:   2D Linear Latent Model + CNN baseline (MNIST, FashionMNIST, KMNIST, CIFAR-10)
+#   Block II:  2D Annealed Image-Warp EBM + 4 fair CNN baselines + MNIST reach/beyond curve + CIFAR-10 ResNet
+#   Block III: STL-10 Resolution Scaling (32, 64, 96 px; ResNet + Plain contrast)
+#   Block IV:  3D Sim(3) (128 px joint 3D tilt + zoom + shift) Volumetric EBMs + 5 fair CNNs + Dedicated GPU CLIP jobs
+#   (Local VLM API configs `configs/vlm_*_sim3d_128*.yaml` are left for local API execution.)
 #
-# 1. Installs the environment (uv sync) and downloads the datasets with ebm/fetch.py, which
-#    needs only the standard library: torch is never loaded here. The meshes of ModelNet10
-#    become clouds of surface points in a job of their own (scripts/slurm_rot3d_data.sh),
-#    once; what needs them waits for it.
-# 2. Submits one short pass through everything per list of runs (scripts/slurm_test.sh,
-#    about half an hour on one GPU each, all at once), for the lists that have something
-#    left to train.
-# 3. Submits the full runs of every list (scripts/submit_paper.sh with
-#    scripts/{paper,fashion,kmnist,cifar,rot3d,rot3d_long}_runs.sh). Their trainings start once every short
-#    pass has succeeded; if one fails, Slurm cancels everything that waits for it.
-#    A run that already exists with exactly its config and trained to the end is not submitted
-#    again; one with another config is moved to experiments/superseded/ first (see submit_paper.sh).
-#   PLAN=1 bash scripts/launch_all.sh       # only print what would be submitted and moved
-#
-# Logs: experiments/slurm-<jobid>.out. Reports: MNIST into results/ and writing/report/,
-# the others into results/fashion/, results/kmnist/, results/cifar/, results/rot3d/ and results/rot3d_long/.
+# Usage on cluster login node (inside energen/):
+#   bash scripts/launch_all.sh              # CLEAN SLATE: wipes old experiments/ & results/, runs everything (<=150 parallel GPUs)
+#   bash scripts/launch_all.sh --resume     # Resume unfinished tasks (e.g. if a 72k long run hit partition walltime)
+#   PLAN=1 bash scripts/launch_all.sh       # Print task counts & Slurm plan without touching disk or submitting
+#   bash scripts/launch_all.sh --sim3d      # Run only the 128px 3D Sim(3) + CLIP block (combine with --resume if needed)
+#   bash scripts/launch_all.sh --clip-only  # Run only the dedicated GPU CLIP Sim(3) jobs (implies --resume)
+#   NO_CHECK=1 bash scripts/launch_all.sh   # Skip the 1-GPU pre-flight smoke check
 set -euo pipefail
-cd "$(dirname "$0")/.."                 # energen/, wherever this is called from
-export PATH="$HOME/.local/bin:$PATH"    # uv
-LISTS=(paper fashion kmnist cifar rot3d rot3d_long)
-DATASETS=(mnist fashion_mnist kmnist cifar10 modelnet10)
-seeds=()
-for arg in "$@"; do
-  case "$arg" in
-    --3d) LISTS=(rot3d rot3d_long); DATASETS=(modelnet10) ;;
-    -*) echo "unknown option $arg (known: --3d)"; exit 1 ;;
-    *) seeds+=("$arg") ;;
-  esac
-done
-set -- ${seeds[@]+"${seeds[@]}"}        # what is left are the seeds
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.local/bin:$PATH"
 
-if ! command -v uv >/dev/null; then
-  echo "uv is not installed; install it with"
-  echo "  curl -LsSf https://astral.sh/uv/install.sh | sh"
+# Hard parallel GPU node limit (never allocate more than 150 nodes simultaneously)
+MAX_PARALLEL="${MAX_PARALLEL:-150}"
+if [ "$MAX_PARALLEL" -gt 150 ] || [ "$MAX_PARALLEL" -lt 1 ]; then
+  echo "error: MAX_PARALLEL must be between 1 and 150 (got $MAX_PARALLEL)"
   exit 1
 fi
-command -v sbatch >/dev/null || { echo "sbatch not found: run this on the cluster's login node"; exit 1; }
 
-echo "== environment"
-uv sync
+TIME="${TIME:-2-00:00:00}"
+EVAL_TIME="${EVAL_TIME:-08:00:00}"
+CLEAN=1
+BLOCKS=()
+SEEDS=()
+
+for arg in "$@"; do
+  case "$arg" in
+    --resume) CLEAN=0 ;;
+    --clean) CLEAN=1 ;;
+    --sim3d) BLOCKS+=(sim3d) ;;
+    --stl10) BLOCKS+=(stl10) ;;
+    --2d) BLOCKS+=(mnist fashion kmnist cifar) ;;
+    --clip-only) BLOCKS+=(clip); CLEAN=0 ;;
+    -*) echo "unknown option $arg (known: --clean, --resume, --sim3d, --stl10, --2d, --clip-only)"; exit 1 ;;
+    *) SEEDS+=("$arg") ;;
+  esac
+done
+[ ${#SEEDS[@]} -gt 0 ] || SEEDS=(0 1 2)
+
+if ! command -v uv >/dev/null; then
+  echo "uv is not installed; install it with: curl -LsSf https://astral.sh/uv/install.sh | sh"
+  exit 1
+fi
+if [ -z "${PLAN:-}" ]; then
+  command -v sbatch >/dev/null || { echo "sbatch not found: run this on the cluster login node (or set PLAN=1)"; exit 1; }
+fi
+
+# Login nodes often have tight virtual-memory / thread ulimits; pin uv to 1 core and 1 package at a time.
+uv_lowmem() {
+  (
+    ulimit -s 2048 2>/dev/null || true
+    export UV_CONCURRENT_DOWNLOADS=1 UV_CONCURRENT_BUILDS=1 UV_CONCURRENT_INSTALLS=1
+    export RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1
+    if command -v taskset >/dev/null 2>&1; then
+      taskset -c 0 uv "$@"
+    else
+      uv "$@"
+    fi
+  )
+}
+
+echo "== [1/5] environment (MAX_PARALLEL=${MAX_PARALLEL})"
+NEEDS_SLURM_ENV=0
+if [ -z "${PLAN:-}" ]; then
+  if ! uv_lowmem sync --group clip; then
+    echo "note: login node ulimit capped --group clip; syncing core env now and delegating --group clip to a 28G Slurm prep job"
+    uv_lowmem sync
+    NEEDS_SLURM_ENV=1
+  fi
+fi
+
+# Run Python directly from .venv on the login node so uv's Rust runtime is never spawned again here.
+PY=".venv/bin/python"
+[ -x "$PY" ] || PY="python3"
 
 if [ -n "${PLAN:-}" ]; then
-  for f in "${LISTS[@]}"; do echo "== plan: $f"; RUNS_FILE="scripts/${f}_runs.sh" bash scripts/submit_paper.sh "$@"; done
+  "$PY" scripts/paper_suite.py manifest --plan $([ "$CLEAN" -eq 1 ] && echo "--clean") \
+    --seeds "${SEEDS[@]}" ${BLOCKS[@]+--blocks "${BLOCKS[@]}"}
   exit 0
 fi
 
-echo "== data"
-# -I: Python sees neither this folder nor the package, only the standard library
-uv run --no-sync python -I ebm/fetch.py --root ./data "${DATASETS[@]}"
+# Safety guard before wiping old experiments/
+active=$(squeue -h -u "$USER" -o "%i %j" 2>/dev/null | awk '$2 ~ /^energen/ {print $1}' || true)
+if [ "$CLEAN" -eq 1 ] && [ -n "$active" ]; then
+  echo "error: active energen Slurm jobs found ($active). Cancel them first or pass --resume."
+  exit 1
+fi
 
-mkdir -p experiments                    # Slurm does not create the log folder
-todo=() left=0 left3d=0                 # trainings still to submit, per list and over all lists
-for f in "${LISTS[@]}"; do
-  n=$(PLAN=1 RUNS_FILE="scripts/${f}_runs.sh" bash scripts/submit_paper.sh "$@" | sed -n 's/^trainings: \([0-9]*\) .*/\1/p')
-  todo+=("$n")
-  left=$((left + n))
-  case "$f" in rot3d*) left3d=$((left3d + n)) ;; esac
-done
-echo "== $left trainings to submit"
+echo "== [2/5] datasets & pretrained CLIP weights (stdlib streaming, zero torch/Rust threads)"
+"$PY" -I ebm/fetch.py --root ./data mnist fashion_mnist kmnist cifar10 stl10 modelnet10
+"$PY" scripts/paper_suite.py prefetch-clip --root ./data
 
-clouds=""                               # the job that makes the clouds of ModelNet10, if they are missing and needed
-if [ "$left3d" -gt 0 ] && [ ! -f data/ModelNet10/cloud.json ]; then
-  clouds=$(squeue -h -u "$USER" -n energen-rot3d-data -o "%i" 2>/dev/null | head -n 1)
-  if [ -z "$clouds" ]; then
-    clouds=$(sbatch --parsable scripts/slurm_rot3d_data.sh)
-    clouds="${clouds%%;*}"
+echo "== [3/5] building clean-slate job manifests"
+"$PY" scripts/paper_suite.py manifest $([ "$CLEAN" -eq 1 ] && echo "--clean") \
+  --seeds "${SEEDS[@]}" ${BLOCKS[@]+--blocks "${BLOCKS[@]}"}
+mkdir -p experiments
+
+# Clamp TIME and EVAL_TIME to what the `gpu` partition permits
+seconds() { awk -v t="$1" 'BEGIN { d = 0; if (split(t, p, "-") == 2) { d = p[1]; t = p[2] }; split(t, h, ":"); print d * 86400 + h[1] * 3600 + h[2] * 60 + h[3] }'; }
+most=$(sinfo -h -p gpu -o "%l" 2>/dev/null | head -n 1 | tr -d ' ' || true)
+if [[ "$most" =~ ^([0-9]+-)?[0-9]+:[0-9]+:[0-9]+$ ]]; then
+  if [ "$(seconds "$TIME")" -gt "$(seconds "$most")" ]; then
+    echo "note: clamping training TIME ($TIME) to partition max ($most); unfinished long jobs resume with --resume"
+    TIME="$most"
   fi
-  echo "== clouds of ModelNet10: job $clouds"
+  if [ "$(seconds "$EVAL_TIME")" -gt "$(seconds "$most")" ]; then
+    EVAL_TIME="$most"
+  fi
 fi
 
-checks=()
+deps=()
+if [ "$NEEDS_SLURM_ENV" -eq 1 ]; then
+  env_id=$(sbatch --parsable scripts/slurm_env_sync.sh)
+  env_id="${env_id%%;*}"
+  deps+=("$env_id")
+  echo "== Slurm 28G environment sync job: $env_id"
+fi
+
+# Prepare ModelNet10 surface clouds if missing
+if [ ! -f data/ModelNet10/cloud.json ]; then
+  c_dep=()
+  if [ ${#deps[@]} -gt 0 ]; then
+    c_dep=(--dependency="afterok:$(IFS=:; echo "${deps[*]}")" --kill-on-invalid-dep=yes)
+  fi
+  cloud_id=$(sbatch --parsable ${c_dep[@]+"${c_dep[@]}"} scripts/slurm_rot3d_data.sh)
+  cloud_id="${cloud_id%%;*}"
+  deps+=("$cloud_id")
+  echo "== ModelNet10 surface clouds job: $cloud_id"
+fi
+
+# Optional fast 1-GPU pre-flight smoke check across all model families + CLIP
 if [ -z "${NO_CHECK:-}" ]; then
-  for i in "${!LISTS[@]}"; do
-    f="${LISTS[$i]}"
-    [ "${todo[$i]}" -gt 0 ] || continue
-    [ ${#checks[@]} -gt 0 ] || echo "== short check, one job per list with something left to train"
-    needs=()
-    if [[ "$f" == rot3d* ]] && [ -n "$clouds" ]; then needs=(--dependency="afterok:$clouds" --kill-on-invalid-dep=yes); fi
-    id=$(sbatch --parsable ${needs[@]+"${needs[@]}"} --job-name="energen-test-$f" --export=ALL,RUNS_FILE="scripts/${f}_runs.sh" scripts/slurm_test.sh)
-    checks+=("${id%%;*}")
-    echo "$f: ${id%%;*}"
-  done
+  smoke_dep=()
+  if [ ${#deps[@]} -gt 0 ]; then
+    smoke_dep=(--dependency="afterok:$(IFS=:; echo "${deps[*]}")" --kill-on-invalid-dep=yes)
+  fi
+  smoke_id=$(sbatch --parsable ${smoke_dep[@]+"${smoke_dep[@]}"} scripts/slurm_smoke_paper.sh)
+  smoke_id="${smoke_id%%;*}"
+  deps=("$smoke_id")
+  echo "== [4/5] pre-flight smoke check job: $smoke_id"
+else
+  echo "== [4/5] skipping pre-flight smoke check (NO_CHECK=1)"
 fi
-after=$(IFS=:; echo "${checks[*]-}")
 
-for f in "${LISTS[@]}"; do
-  echo "== full runs: $f"
-  first="$after"                        # what the trainings of this list wait for
-  if [[ "$f" == rot3d* ]] && [ -n "$clouds" ]; then first="${after:+$after:}$clouds"; fi
-  RUNS_FILE="scripts/${f}_runs.sh" AFTER="$first" bash scripts/submit_paper.sh "$@"
-done
+echo "== [5/5] submitting array pipeline (hard limit: <= ${MAX_PARALLEL} parallel GPU nodes)"
+N_3D=0
+N_2D=0
+N_EVAL=0
+[ -f experiments/manifests/train_3d.tsv ] && N_3D=$(wc -l < experiments/manifests/train_3d.tsv | tr -d ' ')
+[ -f experiments/manifests/train_2d.tsv ] && N_2D=$(wc -l < experiments/manifests/train_2d.tsv | tr -d ' ')
+[ -f experiments/manifests/eval_and_clip.tsv ] && N_EVAL=$(wc -l < experiments/manifests/eval_and_clip.tsv | tr -d ' ')
 
+prev_afterok=""
+if [ ${#deps[@]} -gt 0 ]; then
+  prev_afterok=$(IFS=:; echo "${deps[*]}")
+fi
+
+# Reserve CAP_3D slots for long-running 3D tasks so 2D train -> 2D eval/CLIP streams immediately without exceeding MAX_PARALLEL
+CAP_3D=$(( N_3D < MAX_PARALLEL ? N_3D : MAX_PARALLEL ))
+CAP_2D=$(( MAX_PARALLEL - CAP_3D ))
+if [ "$CAP_2D" -lt 1 ]; then CAP_2D=1; CAP_3D=$(( MAX_PARALLEL - 1 )); [ "$CAP_3D" -lt 1 ] && CAP_3D=1; fi
+[ "$N_3D" -eq 0 ] && CAP_2D="$MAX_PARALLEL"
+
+train3d_id=""
+if [ "$N_3D" -gt 0 ]; then
+  t_dep=()
+  [ -n "$prev_afterok" ] && t_dep=(--dependency="afterok:${prev_afterok}" --kill-on-invalid-dep=yes)
+  train3d_id=$(sbatch --parsable ${t_dep[@]+"${t_dep[@]}"} \
+    --job-name="energen-train-3d" \
+    --time="$TIME" \
+    --array="0-$((N_3D - 1))%${CAP_3D}" \
+    scripts/slurm_array_task.sh experiments/manifests/train_3d.tsv)
+  train3d_id="${train3d_id%%;*}"
+  echo "   Phase 1a (3D Trainings):  job $train3d_id  [${N_3D} tasks, max ${CAP_3D} parallel, time ${TIME}]"
+fi
+
+train2d_id=""
+if [ "$N_2D" -gt 0 ]; then
+  t_dep=()
+  [ -n "$prev_afterok" ] && t_dep=(--dependency="afterok:${prev_afterok}" --kill-on-invalid-dep=yes)
+  train2d_id=$(sbatch --parsable ${t_dep[@]+"${t_dep[@]}"} \
+    --job-name="energen-train-2d" \
+    --time="$TIME" \
+    --array="0-$((N_2D - 1))%${CAP_2D}" \
+    scripts/slurm_array_task.sh experiments/manifests/train_2d.tsv)
+  train2d_id="${train2d_id%%;*}"
+  echo "   Phase 1b (2D/STL10 Train): job $train2d_id  [${N_2D} tasks, max ${CAP_2D} parallel, time ${TIME}]"
+fi
+
+eval_id=""
+if [ "$N_EVAL" -gt 0 ]; then
+  e_dep=()
+  if [ -n "$train2d_id" ]; then
+    # Waits ONLY on 2D/STL-10 trainings (never held up by 38h 3D runs), sharing CAP_2D slots so CAP_3D + CAP_2D <= MAX_PARALLEL
+    e_dep=(--dependency="afterany:${train2d_id}")
+  elif [ -n "$prev_afterok" ]; then
+    e_dep=(--dependency="afterok:${prev_afterok}" --kill-on-invalid-dep=yes)
+  fi
+  eval_id=$(sbatch --parsable ${e_dep[@]+"${e_dep[@]}"} \
+    --job-name="energen-eval-clip" \
+    --time="$EVAL_TIME" \
+    --array="0-$((N_EVAL - 1))%${CAP_2D}" \
+    scripts/slurm_array_task.sh experiments/manifests/eval_and_clip.tsv)
+  eval_id="${eval_id%%;*}"
+  echo "   Phase 2 (Eval + CLIP):    job $eval_id  [${N_EVAL} tasks, max ${CAP_2D} parallel, time ${EVAL_TIME}]"
+fi
+
+rep_wait=()
+[ -n "$train3d_id" ] && rep_wait+=("$train3d_id")
+[ -n "$train2d_id" ] && rep_wait+=("$train2d_id")
+[ -n "$eval_id" ] && rep_wait+=("$eval_id")
+r_dep=()
+if [ ${#rep_wait[@]} -gt 0 ]; then
+  r_dep=(--dependency="afterany:$(IFS=:; echo "${rep_wait[*]}")")
+fi
+report_id=$(sbatch --parsable ${r_dep[@]+"${r_dep[@]}"} scripts/slurm_paper_report.sh)
+report_id="${report_id%%;*}"
+echo "   Phase 3 (Paper Reports):  job $report_id  [writes results/ + writing/report/]"
 echo
-if [ -n "$after" ]; then
-  echo "The full runs wait for the short checks ($after); if one fails, they are cancelled."
-fi
-echo "Watch: squeue -u \$USER     Logs: experiments/slurm-<jobid>.out"
+echo "Resume unfinished:   bash scripts/launch_all.sh --resume"

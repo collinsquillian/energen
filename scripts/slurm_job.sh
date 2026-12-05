@@ -24,4 +24,4 @@ CONFIG="${1:?usage: sbatch slurm_job.sh <config.yaml> [seed]}"
 export PATH="$HOME/.local/bin:$PATH"    # uv
 
 echo "node=$(hostname) gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
-uv run energen train --config "$CONFIG" --device cuda ${2:+--seed "$2"}
+uv run --no-sync energen train --config "$CONFIG" --device cuda ${2:+--seed "$2"}
