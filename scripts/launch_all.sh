@@ -225,4 +225,5 @@ report_id=$(sbatch --parsable ${r_dep[@]+"${r_dep[@]}"} scripts/slurm_paper_repo
 report_id="${report_id%%;*}"
 echo "   Phase 3 (Paper Reports):  job $report_id  [writes results/ + writing/report/]"
 echo
+echo "Live status & ETAs:  bash scripts/status.sh"
 echo "Resume unfinished:   bash scripts/launch_all.sh --resume"
