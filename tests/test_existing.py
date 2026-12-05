@@ -104,6 +104,31 @@ def test_command_line_loads_no_torch(tmp_path):
     assert out == ["new", "missing"]
 
 
+def test_the_suite_keeps_what_exists_and_moves_a_run_with_another_config_aside(tmp_path, monkeypatch):
+    """scripts/paper_suite.py manifest, as launch_all.sh calls it by default: nothing is deleted."""
+    monkeypatch.chdir(tmp_path)                              # the configs keep their runs under ./experiments
+    path = ROOT / "configs/linear_supervised_fashion.yaml"
+    done = make_run(path, 0)
+    other = make_run(path, 1, change=lambda c: c["train"].update(lr=c["train"]["lr"] * 2))
+    bystander = tmp_path / "experiments" / "rot3d" / "models" / "rot3d_latent" / "seed0"     # a run the suite never launches
+    bystander.mkdir(parents=True)
+    command = [sys.executable, str(ROOT / "scripts/paper_suite.py"), "manifest", "--blocks", "fashion", "--seeds", "0", "1",
+               "--manifest-dir", "manifests"]
+    task = "train\tconfigs/linear_supervised_fashion.yaml\t{}\n"
+
+    subprocess.run(command + ["--plan"], check=True, capture_output=True)
+    assert other.exists() and not (tmp_path / "manifests").exists()                         # a plan touches nothing
+
+    out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    tasks = (tmp_path / "manifests" / "train.tsv").read_text()
+    assert task.format(1) in tasks and task.format(0) not in tasks                          # done is skipped
+    moved = list((tmp_path / "experiments" / "superseded").glob("*/fashion/models/linear_supervised_fashion/seed1"))
+    assert len(moved) == 1 and not other.exists() and "moved to" in out
+    assert yaml.safe_load((moved[0] / "config.yaml").read_text())["train"]["lr"] == 2 * Config.from_yaml(path).train.lr
+    assert (done / "checkpoints" / "last.pt").exists() and bystander.exists()
+    assert existing.supersede(path, 5, "x") is None                                         # no such run: nothing to move
+
+
 def test_runs_are_kept_in_their_group_and_found_by_name(tmp_path):
     path = config(tmp_path, "annealed_supervised")
     run = make_run(path, 0)
