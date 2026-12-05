@@ -4,7 +4,8 @@
 
 Writes fig_landscape.pdf and fig_annealed.pdf (each with a .png preview), tab_datasets.tex, numbers.tex (the numbers quoted in the text, as macros) and
 numbers.txt (a longer list to check them against) next to this file. Reads
-    LINEAR, ANNEALED   the run folders of the cluster pass of 2026-11-28 (three seeds each)
+    LINEAR, ANNEALED   the run folders of the latest cluster pass, experiments/cluster (three seeds each; on CIFAR-10
+                       the annealed model and its CNNs are read with the residual network, *_resnet_cifar)
     PLAIN, LANDSCAPE   what measure.py wrote: the linear runs evaluated without the smoothing levels, and
                        the energy of rotated views along the candidate rotation at every smoothing level
     SEARCH             what measure.py wrote: the CNN baseline with a search over rotations of the test view
