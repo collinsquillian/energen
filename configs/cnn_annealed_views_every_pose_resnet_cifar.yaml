@@ -1,4 +1,5 @@
-# CIFAR-10 with ResNet-18 backbone (`annealed.net: resnet`): configs/cnn_annealed_views_every_pose_cifar.yaml with net=resnet.
+# configs/cnn_annealed_views_every_pose_cifar.yaml with the residual network (`annealed.net: resnet`, a ResNet-18) instead of the plain one; nothing else
+# differs. Launched only by scripts/launch_all.sh (scripts/paper_suite.py, CIFAR_TRAINS). What follows describes that config.
 # CIFAR-10: configs/cnn_annealed_views_every_pose.yaml with only dataset and name changed.
 # Plain CNN baseline for the annealed model on MNIST, trained on every pose: as
 # configs/cnn_annealed_views.yaml, but the training poses cover the whole tested range of
@@ -42,8 +43,8 @@ annealed:                     # as configs/annealed_supervised.yaml; only the fi
       unit: 4
       test: [-6.0, -4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5, 6.0]
   spread: 0                   # degrees; 0 = training poses evenly over the spans
-  scale: 2
-  net: resnet                    # network width: 64, 128, 256 channels, 512 hidden units
+  scale: 2                    # network width: with net resnet 32, 64, 128, 256 channels, 512 hidden units
+  net: resnet                 # plain | resnet: a ResNet-18 before the dense layers (ebm/annealed/energy.py)
   steps: 36000
   batch: 256
   lr: 1.0e-3                  # Adam

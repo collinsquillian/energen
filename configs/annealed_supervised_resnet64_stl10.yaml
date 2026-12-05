@@ -5,7 +5,7 @@
 #   network   a residual network (annealed.net: resnet) that keeps the full image through its first convolutions
 # What follows describes the CIFAR-10 config, which describes its MNIST config.
 # The annealed model on MNIST under rotation, zoom and shift, supervised: the label and
-# the pose of every training view are given. Report, Section 3.4.
+# the pose of every training view are given. Report, Section 3.2.
 # Its counterpart without the pose is configs/annealed_less_supervised.yaml.
 family: annealed
 name: annealed_supervised_resnet64_stl10
@@ -52,7 +52,7 @@ annealed:
   wide: 1.0                   #   from one unit (90 degrees of turn)
   narrow: 0.022222222222222223    # to 2 degrees
   net: resnet                # STL-10: plain | resnet
-  scale: 2                    # network width: 64, 128, 256 channels, 512 hidden units
+  scale: 2                    # network width: with net resnet 32, 64, 128, 256 channels, 512 hidden units
 
   classify: 1.0               # weight of the class cross-entropy; the slope loss has weight 1
   labels: inside              # all | inside: the noised un-warps the class loss scores; inside = only those within the spans
