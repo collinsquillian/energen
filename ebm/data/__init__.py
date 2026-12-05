@@ -2,7 +2,7 @@
 
 The annealed model (ebm/annealed) reads its images through `sources` and draws its own views.
 
-    sources     download, load, pad, train / val / test split
+    sources     load, reduce or pad to the canvas, train / val / test split (downloading: ebm/fetch.py)
     transforms  kinds of change (rotation) and the on-device renderer, which blurs every angle alike
     states      which states are trained and evaluated; seen / interp / extrap
     pairs       training batches: one image under two states
@@ -19,7 +19,7 @@ import torch
 from ..config import Config
 from .pairs import PairBatch, PairSampler
 from .probes import Probe, ViewBatch
-from .sources import SPLITS, BaseImages, download, load_images
+from .sources import SPLITS, BaseImages, load_images
 from .states import EXTRAP, INTERP, SEEN, TAGS, StateSet
 from .transforms import KINDS, Renderer, Rotation, Transformation, disc_mask, render
 
