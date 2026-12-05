@@ -3,13 +3,11 @@
 /data/
 results/figures/*.pdf
 results/tables/*.tex
-/results/*/summary.*
 /results/*/figures/
 
 # latex build
 writing/*/build/
 writing/**/*.pdf
-_to_delete/
 *.aux
 *.log
 *.out
