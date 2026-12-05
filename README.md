@@ -19,7 +19,7 @@ shift and bounded adversarial perturbation. Adversarial perturbation is used as 
 energen/
 ├── writing/          # all written deliverables (see writing/README.md)
 │   ├── shared/       # references.bib — one bib for every document
-│   ├── report/       # official NeurIPS 2026 LaTeX (main.tex + sections/)
+│   ├── report/       # final report, format of the midterm and interim reports (main.tex + sections/)
 │   └── intention/    # project intention statement
 ├── ebm/              # the library: the linear latent model (data/, model/, train, eval)
 │                     # and the annealed model (annealed/); cnn.py the plain CNN baselines;
@@ -243,12 +243,10 @@ latexmk -pdf main.tex     # output in writing/report/build/main.pdf
 ```
 
 Other documents (intention statement, future progress reports) live beside it under
-`writing/`; see `writing/README.md`. The report uses the **official NeurIPS 2026 style**
-(`writing/report/neurips_2026.sty`, bundled). The
-track is set on the `\usepackage[preprint]{neurips_2026}` line in `main.tex`
-(`preprint` = named author; drop the option for anonymized submission; `final` for
-camera-ready). The NeurIPS checklist (`writing/report/checklist.tex`) is included but
-commented out at the bottom of `main.tex`.
+`writing/`; see `writing/README.md`. The report uses the **format of the
+midterm and interim reports** (layout modelled on a Nature article: left-aligned title
+block, bold summary paragraph, sans-serif headings, superscript citations). It is set in
+the preamble of `main.tex`; there is no separate style file.
 
 ## Intended loop (once experiments are defined)
 

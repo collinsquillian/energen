@@ -8,40 +8,72 @@
 \subsection{Linear Latent Model}
 \label{sec:results-linear}
 
-\todo{text, once the full-length runs of \texttt{configs/linear\_*.yaml} are in (\texttt{scripts/submit\_paper.sh})}
+\todo{text, once the full-length runs of \texttt{configs/\allowbreak linear\_*.yaml} are in (\texttt{scripts/\allowbreak submit\_paper.sh})}
 
-\begin{table}[!htb]
+% From the interim report (its Section 1). The numbers are macros of ../interim/numbers.tex and the figure is
+% ../interim/fig_landscape.pdf, both written by ../interim/results.py (see main.tex).
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_landscape}
+  \caption{Descent without and with smoothing. \textbf{a}, Accuracy on MNIST against the rotation of the test view (mean of three seeds). \textbf{b}, Energy of one view rotated by $120^\circ$ along the candidate rotation $t$. Descent from $t=0$ stops in the nearest minimum. \textbf{c}, The same view on the smoothed energies $\Egy^{\sigma}$. Below, the histogram summarizes where the descents of all views rotated by $120^\circ$ stop.}
+  \label{fig:descent}
+\end{figure*}
+In the experiment below, we train on MNIST digits rotated within $\pm60^\circ$ and test on the full circle. The linear latent model was trained on pairs of rotated views (within $\pm60^\circ$). It was not given information on their absolute pose nor their pairwise rotation angle.
+
+In our experiments, naive gradient descent on the energy landscape routinely fails to return a strongly rotated view to its upright position. This is because the quickly rotating coordinates give the energy several minima along $t$ (\cref{fig:descent}b). Of the views rotated by $120^\circ$, only \PLAINFOUND\% end in the lowest minimum of their energy. Accordingly, the model correctly classifies only \PLAINOUT\% of the views outside its training range compared to \PLAININ\% of the views inside its training range (\cref{fig:descent}a). Crucially, the energy itself is not the problem: a grid search over rotation angles achieves \GRIDOUT\% outside the training range.
+
+\paragraph{Componentwise Smoothing of the Energy.}
+To repair the descent, we make use of the frequency information already available through the embeddings. We minimize a smoothed energy $\Egy^{\sigma}$. The descent thus first follows the gradient of the coarsest frequencies and progressively adds more frequency information as it continues. A wide smoothing keeps only the slowly rotating coordinates, whose landscape has a single valley (\cref{fig:descent}c). We start at $\sigma=90^\circ$, halve the width from level to level, and finish on the energy itself. With this iterative minimization, \SMOOTHFOUND\% of the descents on views rotated by $120^\circ$ end in the lowest minimum, and the model recovers a classification accuracy of \SMOOTHIN\% inside and \SMOOTHOUT\% outside the training range. In comparison, a CNN with the same encoder and supervised on the same views achieves \CNNIN\% inside and \CNNOUT\% outside the training range. This gain is an effect of search at test time: the same CNN, shown the test view at 36 rotations and keeping its most confident answer, achieves a classification accuracy of \SEARCHIN\% and \SEARCHOUT\% respectively (\cref{fig:descent}a).
+
+\begin{table*}[!htb]
   \centering
   \footnotesize
-  \caption{\textbf{Linear latent model, rotated MNIST.} Accuracy in percent on test views at trained angles (\emph{Seen}, within $\pm60^\circ$) and at angles outside the training range (\emph{Extrap.}), mean and standard deviation over seeds. \emph{Grid readout} takes the lowest energy over all candidate rotations and references, \emph{Descent} is the inference of \Cref{eq:descent} on the blurred energy of \Cref{eq:blur}. The row marked \emph{exemplars} reads the supervised model against $1{,}000$ embedded exemplars instead of its trained prototypes.}
+  \caption{\textbf{Linear latent model, rotated MNIST.} Accuracy in percent on test views at trained angles (\emph{Seen}, within $\pm60^\circ$) and at angles outside the training range (\emph{Extrap.}), mean and standard deviation over seeds. \emph{Grid readout} takes the lowest energy over all candidate rotations and references, \emph{Descent} is the inference of \Cref{sec:inference} on the smoothed energy of \Cref{eq:blur}. The row marked \emph{exemplars} reads the supervised model against $1{,}000$ embedded exemplars instead of its trained prototypes.}
   \label{tab:linear}
   \IfFileExists{tables/accuracy_test.tex}{\input{tables/accuracy_test}}{\todo{tables/accuracy\_test.tex}}
-\end{table}
+\end{table*}
 
-\begin{figure}[!htb]
+\begin{figure*}[!htb]
   \centering
   \IfFileExists{figures/accuracy_test.pdf}{\includegraphics[width=\linewidth]{figures/accuracy_test.pdf}}{\todo{figures/accuracy\_test.pdf}}
   \caption{\textbf{Linear latent model: accuracy against the rotation of the test view.} Mean over seeds, the band is one standard deviation. The shaded range is the training range.}
   \label{fig:linear}
-\end{figure}
+\end{figure*}
 
 \subsection{Annealed Model}
 \label{sec:results-annealed}
 
-\todo{text, once the full-length runs of \texttt{configs/annealed\_*.yaml} are in (\texttt{scripts/submit\_paper.sh})}
+\todo{text, once the full-length runs of \texttt{configs/\allowbreak annealed\_*.yaml} are in (\texttt{scripts/\allowbreak submit\_paper.sh})}
 
-\begin{table}[!htb]
+% From the interim report (the Results paragraph of its Section 2); ../interim/fig_annealed.pdf is written by ../interim/results.py.
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_annealed}
+  \caption{Accuracy of the annealed energy-based model on MNIST against each kind of change (mean of three seeds, shaded: the range of the training views). Bottom, six test views, each combining a rotation, a zoom and a shift (bold: the one beyond its training span).}
+  \label{fig:kinds}
+\end{figure}
+The training views are rotated within $\pm60^\circ$, zoomed by a factor of up to $1.3$ and shifted by up to $3$ pixels (all at once). Each test sets one operator to a value beyond its training range and draws the other two from within their ranges (\cref{fig:kinds}). On MNIST, a single descent correctly classifies \ANNIN\% of the views inside and \ANNOUT\% outside the training range. Without the descent, the same network reads \NODOUT\% outside. A CNN trained on the same views achieves \VIEWSOUT\% outside.
+% The same numbers as a table, inside and outside the spans (commented out in the interim report too, to keep it at two pages):
+%\begin{table*}[!t]
+%  \centering
+%  \footnotesize
+%  \caption{Accuracy in percent on test views inside (in) and outside (out) the training spans of rotation, zoom and shift, mean of three seeds. The CNNs have the layers of the annealed network and its training budget.}
+%  \label{tab:datasets}
+%  \input{../interim/tab_datasets}
+%\end{table*}
+
+\begin{table*}[!htb]
   \centering
   \footnotesize
   \setlength{\tabcolsep}{3.5pt}
   \caption{\textbf{Annealed model, MNIST under rotation, zoom and shift.} Accuracy in percent on test views inside and outside the training spans, over all test conditions (mean and standard deviation over seeds) and for each kind of change that is swept (mean). \emph{No descent} reads the class from the widest level on the view as given.}
   \label{tab:annealed}
   \IfFileExists{tables/annealed_test.tex}{\input{tables/annealed_test}}{\todo{tables/annealed\_test.tex}}
-\end{table}
+\end{table*}
 
-\begin{figure}[!htb]
+\begin{figure*}[!htb]
   \centering
   \IfFileExists{figures/annealed_test.pdf}{\includegraphics[width=\linewidth]{figures/annealed_test.pdf}}{\todo{figures/annealed\_test.pdf}}
   \caption{\textbf{Annealed model: accuracy against the value of the swept kind of change.} One descent per view (solid) and no descent (dashed); mean over seeds, the band is one standard deviation. The shaded range is the span of the training views.}
   \label{fig:annealed}
-\end{figure}
+\end{figure*}

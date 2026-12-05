@@ -8,7 +8,7 @@ own with `latexmk` from inside its folder; output goes to that folder's `build/`
 writing/
 ├── shared/
 │   └── references.bib     # the single bib for every document — add entries here
-├── report/                # main NeurIPS-style paper (official neurips_2026.sty)
+├── report/                # final report, format of the midterm and interim reports in two columns (set in main.tex)
 │   ├── main.tex           # edit sections/*.tex, not this
 │   ├── sections/          # 00_abstract … 06_conclusion
 │   ├── figures/           # generated from ../../results/, never hand-edited
