@@ -2,62 +2,38 @@
 \label{sec:method}
 
 \input{figures/fig1_square}
-In this work, we cast recognition as an invariant decision making process over equivariant representations. We refer to the condition an object is in after it has undergone a transformation as its \emph{state} $\varphi$. We learn an energy $\Egy(x,\varphi,y)$ that scores how well object $y$ in state $\varphi$ explains image $x$, and recognize an object by minimizing this energy: $(\hat y,\hat\varphi) = \arg\min_{y,\varphi}\Egy(x,\varphi,y)$.
-
-We present two models of this kind. The first learns an embedding on which a transformation acts as a matrix, and is trained with full supervision and then with less (\Cref{sec:inference}). The second applies the transformation to the image itself, which lets it handle several kinds of change at once (\Cref{sec:annealed}). A combination of the two handles rotation in 3D (\Cref{sec:joint}).
+We cast visual recognition as invariant decision making over equivariant representations. Denoting the state of a transformed object by $\varphi$, we learn an energy $\Egy(x,\varphi,y)$ scoring how well class $y$ in state $\varphi$ explains view $x$, and infer $(\hat y,\hat\varphi) = \arg\min_{y,\varphi}\Egy(x,\varphi,y)$. We develop three progressive architectures (\Cref{tab:models}): a linear Lie-group latent model for 2D rotation (\Cref{sec:inference}), an annealed image-warp model for non-commuting 2D changes (\Cref{sec:annealed}), and a 3D volumetric $\mathrm{Sim}(3)$ latent model for depth rotations (\Cref{sec:joint}).
 
 \subsection{A Linear Latent Model}
 \label{sec:inference}
 
 \paragraph{Transformations as Linear Actions.}
-Our first model consists of an encoder $f_\theta$ that maps an image $x$ to an embedding $z\in\R^D$, a linear \emph{action} $\rho(t)$ on this embedding, and a decoder $g_\psi$ that is only used during training (\Cref{fig:square}). We parameterize the encoder $f_\theta$ as a convolutional network. The decoder $g_\psi$ mirrors the encoder with transposed convolutions. A rotation changes the pixels of an image in a complicated, non-linear way. We therefore learn an embedding in which the same change is linear \citep{rao1999lie, hinton2011transforming, cohen2015transformation}. Given two views $x_a$ and $x_b$ of an object related by a transformation $t_{ab}$, we require:
+An encoder $f_\theta$ maps image $x$ to $z\in\R^D$, a shared matrix action $\rho(t)$ transports $z$, and a transposed-convolutional decoder $g_\psi$ regularizes training (\Cref{fig:square}) \citep{rao1999lie,hinton2011transforming}. Given two views $(x_a,x_b)$ of an object related by $t_{ab}$, we require:
 \begin{equation}
-  \begin{gathered}
   f_\theta(x_b) \;=\; \rho(t_{ab})\, f_\theta(x_a),
-  \\
+  \qquad
   \rho(t)=\exp\!\Big(\sum\nolimits_{i} t_i A_i\Big).
-  \end{gathered}
   \label{eq:square}
 \end{equation}
-Here, $\rho(t)$ is a $D\times D$ matrix shared by all objects, $t_i$ is the amount of change of kind $i$, and the \emph{generator} $A_i$, which is given, specifies how a small change of that kind moves the embedding. In the case of a single transformation operator, rotation in our case, we have $\rho(t)=\exp(tA)$ with a skew-symmetric $A$. For rotation, the only kind trained here, $t$ is the image angle $\theta$ and we fix $\rho$ on $D=72$ coordinates as follows. \emph{Frequencies:} $8$ coordinates are left in place and the remaining $64$ turn in pairs, four pairs at each frequency $m=1,\dots,8$, where a pair at frequency $m$ turns by $m\theta$. \emph{Planes:} the pairs are consecutive coordinates, which is no restriction since the encoder is learned. \emph{Learned:} which features of an image the encoder writes into each pair.
-
-\paragraph{Learning the Embedding.}
-\label{sec:learning}%
-We train on pairs of views $(x_a,x_b)$ of the same object, with embeddings $z_a$ and $z_b$. In the supervised regime, the model is also given the transformation $t_{ab}$, and the label $y$ and state of each view. Three losses enforce \Cref{eq:square}:
+For 2D rotation by angle $t=\theta$ with skew-symmetric generator $A$, we fix $D=72$ coordinates: $8$ invariant coordinates and $64$ rotating in $2\times2$ planes at frequencies $m=1,\dots,8$ (four pairs per frequency). Three losses enforce \Cref{eq:square} without representation collapse:
 \begin{equation}
   \begin{gathered}
   \mathcal{L}_{\text{trans}} = \big\lVert \rho(t_{ab})\,z_a-z_b\big\rVert^2,
   \\
-  \mathcal{L}_{\text{pred}} = \big\lVert g_\psi\big(\rho(t_{ab})\,z_a\big)-x_b\big\rVert^2,
-  \\
+  \mathcal{L}_{\text{pred}} = \big\lVert g_\psi\big(\rho(t_{ab})\,z_a\big)-x_b\big\rVert^2, \quad
   \mathcal{L}_{\text{auto}} = \big\lVert g_\psi(z_a)-x_a\big\rVert^2 .
   \end{gathered}
   \label{eq:square-losses}
 \end{equation}
-Here, $\mathcal{L}_{\text{trans}}$ matches the transformed embedding of one view to the embedding of the other. Alone, it is satisfied by mapping all images to one point, which $\mathcal{L}_{\text{pred}}$ and $\mathcal{L}_{\text{auto}}$ prevent through the decoder.
 
 \input{figures/fig3_landscape}
-\paragraph{Recognition as Energy Minimization.}
-We formulate recognition as a search for the known object and the transformation that best explain an image. Each known object is represented by a \emph{reference} $r\in\R^D$, its embedding in the upright state. We define the energy function as:
+\paragraph{Recognition and Closed-Form Fourier Smoothing.}
+Representing each known object or class by an upright reference $r\in\R^D$, we score candidate inverse transformations via:
 \begin{equation}
   \Egy(x,t,r) \;=\; \big\lVert \rho(t)\,f_\theta(x) - r \big\rVert^2 .
   \label{eq:energy-generic}
 \end{equation}
-Here, the energy is low when the transformed embedding of the image lands on the reference. If the square in \cref{fig:square} commutes (\cref{eq:square}) and $r$ is the embedding of the object after $t^\star$, then $\Egy(x,t^\star,r)=0$, so the true explanation minimizes the energy. Recognition then corresponds to energy minimization, $(\hat r,\hat t) = \arg\min_{r,t}\Egy(x,t,r)$. The label of $\hat r$ is the prediction, and $\hat t$ brings the view back to upright (\Cref{fig:landscape}). Intuitively, a rotated mug is still recognized as a mug, only at a different $\hat t$: the decision is invariant to the rotation, while the embedding is not.
-
-\paragraph{Inference through Optimization.}
-We encode the image once and minimize the energy over $t$ by gradient descent from $t=0$, for all references in parallel.
-\begin{equation}
-  \begin{gathered}
-  t^{(k+1)} = t^{(k)} - \eta\,\partial_t \Egy(x,t^{(k)},r)
-  \\
-  \lVert t^{(k+1)}-t^{(k)}\rVert\le\Delta_{\max}
-  \end{gathered}
-  \label{eq:descent}
-\end{equation}
-Here $t^{(k)}$ is the estimate after $k$ steps, $\eta$ is the step size and $\Delta_{\max}$ bounds the length of each step. We initialize $t^{(0)}=0$ and repeat the step until the energy stops decreasing, which is a natural halting criterion for energy-based models. The reference with the lowest final energy gives the prediction.
-Besides the prediction, we also read out the trajectory $t^{(k)}$, namely the number of steps and their traced path, as well as the decodings $g_\psi(\rho(t^{(k)})z)$ along the path. Since this is a well described trajectory that can be measured, we can compare it against psychological laws \citep{shepard1971mental}, such as the experimental evidence on linear mental rotation in humans.
-However, direct optimization can get stuck: for views far from upright, the quickly rotating coordinates create local minima between the initial guess and the solution. To address this, we first optimize a smoothed landscape $\Egy^{\sigma}$, the energy averaged over Gaussian perturbations of $t$ with width $\sigma$. Since the action is a matrix exponential, this average has a closed form:
+Minimizing $(\hat r,\hat t)=\arg\min_{r,t}\Egy(x,t,r)$ yields both the invariant class prediction and the canonicalizing rotation $\hat t$ (\Cref{fig:landscape}). Starting from $t^{(0)}=0$, we take bounded gradient steps ($\lVert t^{(k+1)}-t^{(k)}\rVert\le\Delta_{\max}$) for all references in parallel until energy descent halts, providing a measurable optimization trajectory comparable to human mental rotation \citep{shepard1971mental}. Because high-frequency coordinates ($m\le 8$) create spurious local minima far from $t^\star$, we smooth $\Egy$ under Gaussian perturbations $\mathcal{N}(t,\sigma^2)$, which admits an exact closed form:
 \begin{equation}
   \begin{gathered}
   \Egy^{\sigma}(x,t,r)
@@ -67,94 +43,61 @@ However, direct optimization can get stuck: for views far from upright, the quic
   \end{gathered}
   \label{eq:blur}
 \end{equation}
-Here, $D_\sigma$ damps the coordinates that rotate $m$ times as fast as the image by $e^{-\sigma^2m^2/2}$, so a wide smoothing keeps only the slowly rotating coordinates, whose landscape has a single valley. We start at $\sigma=90^\circ$, halve the width from level to level, and finish on the original energy.
+Since $D_\sigma$ damps frequency $m$ by $e^{-\sigma^2m^2/2}$, descending from $\sigma=90^\circ$ by halvings down to $\sigma=0^\circ$ follows a single coarse valley first before refining alignment.
 
-\paragraph{Learning the Energy Landscape.}
-The losses of \Cref{eq:square-losses} do not constrain the energy of wrong explanations: the reference of another object may be just as close. In the supervised regime, we therefore shape the energy landscape directly. Each class $y$ gets a learned reference, its \emph{prototype} $c_y$. We train the correct explanation of a view, its prototype at the transformation $t^\star$ that undoes its state, to have lower energy than a set $\mathcal{C}$ of candidates, every prototype at every rotation of a grid:
+\paragraph{Supervised vs.\ Less-Supervised Regimes.}
+In the supervised regime, each class $y$ learns a prototype $c_y$ shaped over a full-circle candidate grid $\mathcal{C}$ with learned inverse temperature $\beta$ \citep{lecun2006tutorial}:
 \begin{equation}
   \mathcal{L}_{\text{land}} \;=\; -\log
   \frac{e^{-\beta\,\Egy(x,t^\star,c_y)}}{\sum_{(t,c)\in\mathcal{C}} e^{-\beta\,\Egy(x,t,c)}} .
   \label{eq:land}
 \end{equation}
-Here, $\beta$ is a learned scale \citep{lecun2006tutorial}. A candidate only requires the matrix $\rho(t)$ and no image in that state, so the grid covers the full circle even though the training views do not. We sum all four losses.
-
-\paragraph{Learning with Less Supervision.}
-\label{sec:ladder}%
-In the \emph{less supervised} regime, we remove the labels, the states and the transformation between the views, and the model infers the transformation of each pair itself. Among the grid rotations $t_j$, we pick the one that best predicts the second view, $\hat t_{ab}=\arg\min_{t_j}\lVert g_\psi(\rho(t_j)\,z_a)-x_b\rVert^2$, and use it in \Cref{eq:square-losses}. These losses do not fix the scale of a transformation: a model in which nothing changes satisfies them. We thus provide one number, the \emph{unit} $u$, the typical size of a change, and rescale the inferred transformations to a root mean square of $u$. There is no $\mathcal{L}_{\text{land}}$. After training, $1{,}000$ labelled upright images are embedded as the references of \Cref{eq:energy-generic}.
+In the \emph{less-supervised} regime, we withhold class labels, view poses, and pair angles during training: each pair infers $\hat t_{ab}=\arg\min_{t_j}\lVert g_\psi(\rho(t_j)z_a)-x_b\rVert^2$ rescaled to root-mean-square step unit $u$, without $\mathcal{L}_{\text{land}}$, and embeds $1{,}000$ upright exemplars afterward as references in \Cref{eq:energy-generic}.
 
 \subsection{An Annealed Model for Several Kinds of Change}
 \label{sec:annealed}
 
-The linear latent model relies on known generators and on a closed form for its smoothed energy. Both are difficult to maintain when rotation, zoom and shift act jointly, since they do not commute. However, no closed form is needed to \emph{learn} multiple energy landscapes of different smoothness. A similar idea has been explored by Du et al.\ \citep{du2024ired} in their work on iterative reasoning through energy diffusion, where the model learns a sequence of annealed energy landscapes for reasoning tasks. We adopt their training objective (\cref{fig:annealed-arch}) to demonstrate the feasibility of learning these smoothed energy landscapes. Our second model (\Cref{fig:annealed-arch}) keeps recognition as energy minimization, but transforms the image directly and learns the smoothed landscapes.
-
-\paragraph{Energy over Un-Warp Parameters.}
-Let $W(u)$ denote a warp that rotates, zooms and shifts an image according to parameters $u=(\text{angle},\ \log\text{zoom},\ \text{shift}_x,\ \text{shift}_y)$. We treat a view $x$ as an upright image in an unknown pose, so that $W(u)\,x$ is the view with a candidate pose $u$ undone. A network $h_\theta$ takes this un-warped image and outputs one energy per class $c$:
+Joint 2D rotation, zoom, and shift do not commute, precluding commuting generators and closed-form Fourier smoothing. Following Du et al.\ \citep{du2024ired}, our second model (\Cref{fig:annealed-arch}) applies an explicit bilinear warp $W(u)$ \citep{kaba2023canonicalization} for $u=(\text{angle},\log\text{zoom},\text{shift}_x,\text{shift}_y)$ directly to view $x$ and learns $K=10$ smoothed energy landscapes:
 \begin{equation}
   \begin{gathered}
-  \Egy^{k}(x,u,c) \;=\; \big[h_\theta\big(W(u)\,x,\;k\big)\big]_c ,
+  \Egy^{k}(x,u,c) \;=\; \big[h_\theta\big(W(u)\,x,\,k\big)\big]_c ,
   \\
   F_\theta^{k}(x,u) \;=\; -\log\sum\nolimits_{c} e^{-\Egy^{k}(x,u,c)} .
   \end{gathered}
   \label{eq:annealed}
 \end{equation}
-Here, $F_\theta^{k}$ is the energy of the view under \emph{any} class, low when the un-warped image resembles an upright object, and $k$ indexes one of $K$ landscapes. Recognition is again the search for the class and the $u$ with the lowest energy, and the decision becomes invariant through optimization. Unlike before, the effect of a transformation is built into the warp, not learned \citep{jaderberg2015spatial, kaba2023canonicalization}.
-
-\paragraph{Learning Annealed Landscapes.}
-Following Du et al.\ \citep{du2024ired}, we learn a sequence of $K=10$ energy landscapes with decreasing widths $\sigma_1>\dots>\sigma_K$. Given a training view with correct un-warp $u^\star$, we sample a level $k$ and noise $\varepsilon\sim\mathcal{N}(0,I)$, and supervise the gradient of the energy at the perturbed un-warp to match the noise:
+Sampling level $k$ with width $\sigma_k$ ($\sigma_1>\dots>\sigma_K$) and Gaussian noise $\varepsilon\sim\mathcal{N}(0,I)$ around the true un-warp $u^\star$, denoising score matching \citep{vincent2011connection} supervises the pose gradient:
 \begin{equation}
   \mathcal{L}_{\text{slope}} \;=\; \big\lVert \partial_u F_\theta^{k}(x,\tilde u) - \varepsilon \big\rVert^2 ,
-  \qquad \tilde u = u^\star+\sigma_k\,\varepsilon .
+  \qquad \tilde u = u^\star+\sigma_k\,\varepsilon ,
   \label{eq:slope}
 \end{equation}
-Under this objective, a step $u\leftarrow u-\sigma_k\,\partial_uF_\theta^{k}$ moves a perturbed un-warp back towards the correct one \citep{vincent2011connection}. Intuitively, wide levels form one broad valley that can be entered from far away, while narrow levels localize the solution. They play the role of $\Egy^{\sigma}$ in \Cref{eq:blur}, but are learned rather than computed. Two additional terms shape the same energies: a cross-entropy $\mathcal{L}_{\text{cls}}$ assigns the lowest energy to the true class at $\tilde u$, and a contrastive term $\mathcal{L}_{\text{far}}$ penalizes un-warps rotated far in the wrong direction, which prevents convergence to an upside-down pose.
+supplemented by cross-entropy $\mathcal{L}_{\text{cls}}$ at $\tilde u$ and contrastive margin $\mathcal{L}_{\text{far}}$ against far/adversarial resting poses \citep{du2024ired}. At test time, we take three gradient steps per level from $k=1$ to $K$ starting from $u=0$ (or four $90^\circ$-spaced starts). In the \emph{pose-withheld} regime, we set $\tilde u=\sigma_k\varepsilon$ around near-upright training views without pose labels.
 
-\paragraph{Inference.}
-At test time, we start at the view as given, $u=0$, and take three gradient steps on each landscape, from the widest to the narrowest. The class with the lowest final energy is the prediction. Optionally, we start from four rotations of the view, $90^\circ$ apart, and keep the lowest-energy result. As a baseline, \emph{no descent} reads out the class from the widest landscape at $u=0$ without optimization.
-
-\paragraph{Withholding the Pose.}
-The supervised regime uses the label and the pose of every training view, the latter through $u^\star$. In the less supervised regime, we withhold the pose and add the noise to the view as given, $\tilde u=\sigma_k\varepsilon$, so that the optimization learns to return a view to the pose in which such objects typically appear. The training views of this regime are therefore concentrated near upright.
-
-\subsection{A Joint Model for Rotation in 3D}
+\subsection{A Volumetric Latent Model for 3D \texorpdfstring{$\mathrm{Sim}(3)$}{Sim(3)}}
 \label{sec:joint}
 
 \input{figures/fig8_joint}
-The annealed model does not extend to rotation in depth. An object turned out of the image plane shows surfaces that the view does not contain, so no warp of the image undoes the turn. We therefore combine the two models (\Cref{fig:joint}): the transformation acts on an embedding, as in \Cref{sec:inference}, and a network with learned annealed landscapes scores the result, as in \Cref{sec:annealed}.
-
-\paragraph{Energy over Rotations.}
-An encoder $f_\theta$ maps the view to an embedding $z$, and a candidate rotation $R\in\mathrm{SO}(3)$ acts on it through a fixed matrix $\rho(R)$. Some coordinates of $z$ are left in place, triples $v$ turn as vectors, $v\mapsto Rv$, and $3\times3$ blocks $M$ turn as matrices, $M\mapsto RMR^{\top}$. The network $h_\theta$ then takes the turned embedding in place of the un-warped image of \Cref{eq:annealed}:
+Out-of-plane 3D rotation exposes occluded surfaces absent from 2D pixels, so planar image warps cannot undo depth turns. Our third model (\Cref{fig:joint}) unites latent transport with learned annealed landscapes. A residual encoder $f_\theta$ \citep{he2016deep} maps a $128\times128$ RGB view once into an $8\times8\times8$ voxel grid $V\in\R^{C\times8^3}$ ($C=48$) with per-voxel group normalization. A 6-DOF hypothesis $g=(R,s,u)\in\mathrm{SO}(3)\times\R_+\times\R^2$ warps voxel coordinates $p\in[-1,1]^3$ trilinearly:
+\begin{equation}
+  (W_g V)(p) \;=\; V\!\Big(s^{-1} R^{\top}\big(p - [u_x,\,u_y,\,0]^{\top}\big)\Big).
+  \label{eq:sim3-warp}
+\end{equation}
+Because upright 3D objects admit arbitrary horizontal compass headings about gravity $e_z$, a cyclic $C_{12}$ readout averages a shared 3D network over $M=12$ azimuths $\psi_m=2\pi m/M$ at smoothing scale $\tau$:
 \begin{equation}
   \begin{gathered}
-  \Egy^{k}(x,R,c) \;=\; \big[h_\theta\big(\rho(R)\,f_\theta(x),\;k\big)\big]_c ,
+  \Egy^{\tau}(x,g,c) \;=\; \frac{1}{M}\sum_{m=1}^{M}\big[h_\theta\big(W_{R_z(\psi_m)} W_g f_\theta(x),\,\tau\big)\big]_c ,
   \\
-  F_\theta^{k}(x,R) \;=\; -\log\sum\nolimits_{c} e^{-\Egy^{k}(x,R,c)} .
+  F_\theta^{\tau}(x,g) \;=\; -\log\sum\nolimits_{c} e^{-\Egy^{\tau}(x,g,c)} .
   \end{gathered}
   \label{eq:joint}
 \end{equation}
-Here, the correct $R$ is the shortest rotation that brings the object back to standing. The view is encoded once, and a step of the descent turns the candidate, $R\leftarrow\exp\!\big({-\sigma_k}[\partial_R F_\theta^{k}]_\times\big)R$, where $\partial_R F_\theta^{k}\in\R^3$ is the gradient with respect to a small further rotation of $R$.
+Paired views enforce 3D equivariance via $\mathcal{L}_{\text{trans}}$, $\mathcal{L}_{\text{pred}}$, $\mathcal{L}_{\text{auto}}$ (\Cref{eq:square-losses}), and symmetric InfoNCE $\mathcal{L}_{\text{nce}}$ \citep{chen2020simple}. Log-uniform scales $\tau$ train 6-DOF score matching $\mathcal{L}_{\text{slope}}$ and non-upright resting-pose ranking $\mathcal{L}_{\text{rank}}$, while $\mathcal{L}_{\text{cls}}$ and optional upright logit distillation $\mathcal{L}_{\text{distill}}$ supervise class labels strictly on upright views ($\text{tilt}\le30^\circ$). At test time, six octahedral rotation starts descend across $K=10$ scales (three Lie-group steps per scale), returning both $\hat y$ and $\hat g$.
 
-\paragraph{Training.}
-The landscapes are learned as in \Cref{sec:annealed}, with $\mathcal{L}_{\text{slope}}$ at a randomly tilted $R$, $\mathcal{L}_{\text{cls}}$, and $\mathcal{L}_{\text{far}}$ on the candidates at which the model's own descent comes to rest far from standing. However, these losses alone do not make the embedding turn with the object. We therefore add the pair losses of \Cref{eq:square-losses} on two views of an object, with $\rho$ evaluated at the rotation between them. \todo{Experiments and results of this model (ModelNet10) are not yet in \Cref{sec:experiments,sec:results}.}
-
-% ----------------------------------------------------------------------------------------
-% NOTE TO SELF (2026-11-27), not yet in the text: how the models relate, and where a model
-% for 3D rotation would sit. Talk about this, and consider turning the table into a real one.
-%
-%                       | What is turned                  | What scores it          | Smooth versions
-%   --------------------+---------------------------------+-------------------------+-------------------
-%   Linear latent model | the 72 numbers, by a matrix     | distance to a prototype | a formula
-%   Annealed model      | the picture, by resampling      | a network               | trained, 10 levels
-%   2D bridge           | the 72 numbers, by a matrix     | a network               | trained, 10 levels
-%   3D model            | a latent, by 3D rotation blocks | a network               | trained
-%
-% Why 3D lands in the last row
-%   - What is turned: an out-of-plane turn cannot be done by resampling the picture, because
-%     it shows surfaces the picture does not contain. So the turn has to happen on a latent,
-%     as in the linear model.
-%   - What scores it: the annealed model's network and its trained levels are what is to be
-%     generalized, and they handled several kinds of change where the prototype distance
-%     did not.
-%
-% That combination, a network scoring a turned latent, has never been run. The 2D bridge is
-% that combination on rotated MNIST: each neighbour in the table then differs in one thing
-% (against the annealed model, where the turn happens; against the linear model, what scores).
-% ----------------------------------------------------------------------------------------
+\begin{table*}[!t]
+  \centering
+  \small
+  \caption{\textbf{Progression of energy-based canonicalization architectures developed in this work.}}
+  \label{tab:models}
+  \resizebox{\textwidth}{!}{\input{tables/tab_models}}
+\end{table*}
