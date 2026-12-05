@@ -1,19 +1,29 @@
 #!/bin/bash
-# Master Clean-Slate Paper Launcher (hard cap: MAX_PARALLEL=150 concurrent GPU nodes).
-# Recomputes 100% of the paper's experiments from scratch across:
-#   Block I:   2D Linear Latent Model + CNN baseline (MNIST, FashionMNIST, KMNIST, CIFAR-10)
-#   Block II:  2D Annealed Image-Warp EBM + 4 fair CNN baselines + MNIST reach/beyond curve + CIFAR-10 ResNet
-#   Block III: STL-10 Resolution Scaling (32, 64, 96 px; ResNet + Plain contrast)
-#   Block IV:  3D Sim(3) (128 px joint 3D tilt + zoom + shift) Volumetric EBMs + 5 fair CNNs + Dedicated GPU CLIP jobs
-#   (Local VLM API configs `configs/vlm_*_sim3d_128*.yaml` are left for local API execution.)
+# Launcher of the paper suite as Slurm job arrays (at most MAX_PARALLEL=150 GPU jobs at once).
+# The runs are the lists in scripts/paper_suite.py, not the scripts/*_runs.sh lists of submit_paper.sh:
+#   mnist, fashion, kmnist, cifar: the linear model, the annealed model and their CNN baselines; on MNIST 8 of the
+#     17 points of the reach and share curves and their two matched CNNs; on CIFAR-10 the annealed runs and their
+#     CNNs with the residual network only (*_resnet_cifar) and linear_supervised_land100_cifar
+#   stl10:  the annealed runs with the residual network and two of them with the plain one, at 32, 64, 96 px
+#           (18 of the 33 runs of scripts/stl10_runs.sh; no linear runs)
+#   sim3d:  the Sim(3) runs at 128 px (3D tilt + zoom + shift; scripts/sim3d_runs.sh) and four CLIP jobs
+# Not launched here: rot3d, rot3d_long and vol3d (RUNS_FILE=scripts/<list>_runs.sh bash scripts/submit_paper.sh),
+# and the VLM configs (`energen vlm`, from the Mac). See scripts/README.md.
 #
 # Usage on cluster login node (inside energen/):
-#   bash scripts/launch_all.sh              # CLEAN SLATE: wipes old experiments/ & results/, runs everything (<=150 parallel GPUs)
-#   bash scripts/launch_all.sh --resume     # Resume unfinished tasks (e.g. if a 72k long run hit partition walltime)
-#   PLAN=1 bash scripts/launch_all.sh       # Print task counts & Slurm plan without touching disk or submitting
-#   bash scripts/launch_all.sh --sim3d      # Run only the 128px 3D Sim(3) + CLIP block (combine with --resume if needed)
-#   bash scripts/launch_all.sh --clip-only  # Run only the dedicated GPU CLIP Sim(3) jobs (implies --resume)
-#   NO_CHECK=1 bash scripts/launch_all.sh   # Skip the 1-GPU pre-flight smoke check
+#   bash scripts/launch_all.sh              # keep what exists (the default): skip finished runs, resume stopped ones;
+#                                           #   a run with another config is moved to experiments/superseded/<time>/
+#   bash scripts/launch_all.sh --clean      # CLEAN SLATE: deletes ALL of experiments/ and results/, also runs it does
+#                                           #   not launch (rot3d, vol3d, sweeps, superseded), then runs everything
+#   PLAN=1 bash scripts/launch_all.sh       # print the task counts only; touches nothing, submits nothing
+#   bash scripts/launch_all.sh --sim3d      # only the sim3d block (also --stl10, --2d = mnist fashion kmnist cifar;
+#                                           #   they combine)
+#   bash scripts/launch_all.sh --clip-only  # only the four CLIP jobs (never cleans)
+#   bash scripts/launch_all.sh 0            # arguments that are not options are seeds (default 0 1 2)
+#   --resume is still accepted and is the default (until 2026-12-05 the default was --clean).
+#   NO_CHECK=1 bash scripts/launch_all.sh   # skip the 1-GPU pre-flight smoke check (scripts/slurm_smoke_paper.sh)
+#   TIME=... EVAL_TIME=... MAX_PARALLEL=... # time limit of a training (2 days) and of an evaluation (8 h), held to
+#                                           #   the gpu partition's limit; the cap on parallel jobs (at most 150)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
@@ -27,7 +37,7 @@ fi
 
 TIME="${TIME:-2-00:00:00}"
 EVAL_TIME="${EVAL_TIME:-08:00:00}"
-CLEAN=1
+CLEAN=0
 BLOCKS=()
 SEEDS=()
 
@@ -90,7 +100,7 @@ fi
 # Safety guard before wiping old experiments/
 active=$(squeue -h -u "$USER" -o "%i %j" 2>/dev/null | awk '$2 ~ /^energen/ {print $1}' || true)
 if [ "$CLEAN" -eq 1 ] && [ -n "$active" ]; then
-  echo "error: active energen Slurm jobs found ($active). Cancel them first or pass --resume."
+  echo "error: active energen Slurm jobs found ($active). Cancel them first or drop --clean."
   exit 1
 fi
 
@@ -98,7 +108,7 @@ echo "== [2/5] datasets & pretrained CLIP weights (stdlib streaming, zero torch/
 "$PY" -I ebm/fetch.py --root ./data mnist fashion_mnist kmnist cifar10 stl10 modelnet10
 "$PY" scripts/paper_suite.py prefetch-clip --root ./data
 
-echo "== [3/5] building clean-slate job manifests"
+echo "== [3/5] building job manifests"
 "$PY" scripts/paper_suite.py manifest $([ "$CLEAN" -eq 1 ] && echo "--clean") \
   --seeds "${SEEDS[@]}" ${BLOCKS[@]+--blocks "${BLOCKS[@]}"}
 mkdir -p experiments
@@ -108,7 +118,7 @@ seconds() { awk -v t="$1" 'BEGIN { d = 0; if (split(t, p, "-") == 2) { d = p[1];
 most=$(sinfo -h -p gpu -o "%l" 2>/dev/null | head -n 1 | tr -d ' ' || true)
 if [[ "$most" =~ ^([0-9]+-)?[0-9]+:[0-9]+:[0-9]+$ ]]; then
   if [ "$(seconds "$TIME")" -gt "$(seconds "$most")" ]; then
-    echo "note: clamping training TIME ($TIME) to partition max ($most); unfinished long jobs resume with --resume"
+    echo "note: clamping training TIME ($TIME) to partition max ($most); unfinished long jobs resume when the suite is launched again"
     TIME="$most"
   fi
   if [ "$(seconds "$EVAL_TIME")" -gt "$(seconds "$most")" ]; then
@@ -227,4 +237,4 @@ report_id="${report_id%%;*}"
 echo "   Phase 3 (Paper Reports):  job $report_id  [writes results/ + writing/report/]"
 echo
 echo "Live status & ETAs:  bash scripts/status.sh"
-echo "Resume unfinished:   bash scripts/launch_all.sh --resume"
+echo "Resume unfinished:   bash scripts/launch_all.sh"

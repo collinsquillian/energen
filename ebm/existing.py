@@ -72,6 +72,19 @@ def eval_status(config: str | Path, seeds: list[int], args: list[str]) -> str:
     return "done" if all((f / name).exists() for f in folders) else "missing"
 
 
+def supersede(config: str | Path, seed: int, stamp: str) -> Path | None:
+    """Move a run that has another config to <out_dir>/superseded/<stamp>/<group>/<name>/; where it went, if it was there."""
+    cfg = Config.from_yaml(config)
+    cfg.seed = seed
+    run, base = cfg.run_dir, Path(cfg.out_dir)
+    if not run.exists():
+        return None
+    to = base / "superseded" / stamp / run.parent.relative_to(base)
+    to.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(run), str(to / run.name))
+    return to / run.name
+
+
 def regroup(config: str | Path, plan: bool = False) -> str | None:
     """Move out_dir/name to out_dir/group/name; what was moved, or why not, or None if nothing is to move."""
     cfg = Config.from_yaml(config)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Generate all figures and LaTeX tables for every completed block of the clean-slate paper suite.
+# Generate all figures and LaTeX tables for every completed block of the paper suite.
 #SBATCH --job-name=energen-report
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1

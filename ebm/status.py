@@ -235,7 +235,7 @@ def show_status(root: Path, out_dir: Path, manifest_dir: Path, show_all_pending:
                 for it in unstarted_items:
                     lines.append(f"       - {it}")
         if stopped_items:
-            lines.append(f"  -> Stopped early (resume with `bash scripts/launch_all.sh --resume`): {', '.join(stopped_items[:8])}"
+            lines.append(f"  -> Stopped early (resume with `bash scripts/launch_all.sh`): {', '.join(stopped_items[:8])}"
                          + (f" (+{len(stopped_items) - 8} more)" if len(stopped_items) > 8 else ""))
 
     # 2. Pending Queue Summary (from squeue)

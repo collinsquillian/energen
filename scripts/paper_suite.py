@@ -1,4 +1,7 @@
-"""Clean-slate paper experiment manifest, login-node CLIP weight prefetcher, and multi-block report runner.
+"""Paper experiment manifest, login-node CLIP weight prefetcher, and multi-block report runner.
+
+`manifest` lists what is not done yet; a run that has another config is moved to experiments/superseded/<time>/
+(ebm.existing.supersede). Only `manifest --clean` deletes: all of experiments/ and results/, then lists everything.
 
 Imports NO torch at top level or during `manifest` / `prefetch-clip`, so it runs safely on memory-limited login nodes.
 """
@@ -7,6 +10,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +19,8 @@ if str(ROOT) not in sys.path:
 
 from ebm import existing  # noqa: E402  (stdlib + yaml only; zero torch)
 from ebm.config import Config  # noqa: E402
+
+STAMP = time.strftime("%Y%m%d-%H%M%S")      # one folder under experiments/superseded/ per launch
 
 # --- 1. Ordered Paper Experiment Blocks (longest-running first for optimal %150 bin-packing) ---
 
@@ -193,9 +199,9 @@ def cmd_manifest(args: argparse.Namespace) -> None:
                     skipped_train += 1
                     continue
                 if st == "differs" and not args.plan:
-                    d = existing.run_dir(ROOT / cfg_rel, s)
-                    if d.exists():
-                        shutil.rmtree(d)
+                    moved = existing.supersede(ROOT / cfg_rel, s, STAMP)
+                    if moved:
+                        print(f"{name} s{s} had another config, moved to {moved}")
             train_lines.append(f"train\t{cfg_rel}\t{s}")
             run_submitted = True
 
@@ -218,9 +224,9 @@ def cmd_manifest(args: argparse.Namespace) -> None:
                     skipped_eval += 1
                     continue
                 if st == "differs" and not args.plan:
-                    d = existing.run_dir(ROOT / cfg_rel, s)
-                    if d.exists():
-                        shutil.rmtree(d)
+                    moved = existing.supersede(ROOT / cfg_rel, s, STAMP)
+                    if moved:
+                        print(f"{cname} s{s} had another config, moved to {moved}")
             eval_lines.append(f"clip\t{cfg_rel}\t{s}")
 
     if not args.plan:
@@ -319,7 +325,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     m = sub.add_parser("manifest")
-    m.add_argument("--clean", action="store_true")
+    m.add_argument("--clean", action="store_true", help="delete all of --out-dir and --results-dir first")
     m.add_argument("--plan", action="store_true")
     m.add_argument("--blocks", nargs="*", default=[])
     m.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
