@@ -176,6 +176,7 @@ if [ "$N_3D" -gt 0 ]; then
   train3d_id=$(sbatch --parsable ${t_dep[@]+"${t_dep[@]}"} \
     --job-name="energen-train-3d" \
     --time="$TIME" \
+    --export="ALL,ENERGEN_RESTART=0,ENERGEN_WALLTIME=${TIME}" \
     --array="0-$((N_3D - 1))%${CAP_3D}" \
     scripts/slurm_array_task.sh experiments/manifests/train_3d.tsv)
   train3d_id="${train3d_id%%;*}"
