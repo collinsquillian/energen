@@ -1,0 +1,81 @@
+% Figure 1(c): the annealed model as an architecture (left) and its learned landscapes (right).
+% Needs fig1_styles.tex. Same colours as (b): blue network, violet transformation, red losses.
+\begin{tikzpicture}[sq,
+    warp/.style={actcol, fill=violet!12, minimum size=6.6mm, inner sep=0pt, line width=0.5pt,
+                 font=\scriptsize, text=violet!70!black},
+    fe/.style={draw=black!60, fill=black!5, rounded corners=2pt, inner sep=2.5pt, line width=0.5pt},
+    upd/.style={->, line width=0.6pt, violet!70!black, rounded corners=3pt},
+    dot/.style={circle, fill=violet!70!black, inner sep=0pt, minimum size=2.6pt}]
+  % ---- architecture ----
+  % the view: the mug turned, smaller and off centre
+  \draw[fill=white, line width=0.5pt] (-0.33,0.27) rectangle (0.33,0.93);
+  \begin{scope}[shift={(0.08,0.53)}, scale=0.7]\mugshape{-70}\end{scope}
+  \node[above=0pt] at (0,0.93) {\footnotesize $x$};
+  % the warp, built in
+  \node[warp] (w) at (1.25,0.6) {$W(u)$};
+  \node[lbl, above=0pt] at (w.north) {warp};
+  \draw[flow] (0.36,0.6) -- (w);
+  % the view with the guess u undone
+  \draw[fill=white, line width=0.5pt] (2.17,0.27) rectangle (2.83,0.93);
+  \begin{scope}[shift={(2.52,0.6)}, scale=0.95]\mugshape{-20}\end{scope}
+  \node[above=0pt] at (2.5,0.93) {\footnotesize $W(u)\,x$};
+  \draw[flow] (w) -- (2.14,0.6);
+  % the network, told the level
+  \node[enc] (h) at (3.6,0.6) {$h_\theta$};
+  \draw[flow] (2.86,0.6) -- (h);
+  \node[lbl] (k) at (3.6,1.55) {level $k$};
+  \draw[flow, black!50] (k) -- (h);
+  % one energy per class; the lowest is the prediction
+  \draw[line width=0.4pt, black!60] (4.42,1.0) -- (4.42,0.2);
+  \foreach \i/\l/\c in {0/0.34/black!30, 1/0.24/black!30, 2/0.08/blue!55!black, 3/0.30/black!30, 4/0.20/black!30}
+    \fill[\c] (4.42,{0.98-0.16*\i}) rectangle ++(\l,-0.1);
+  \draw[flow] (h) -- (4.36,0.6);
+  \node[below=0pt] at (4.75,0.2) {\footnotesize $\hat y=\arg\min_c E^{k}_\theta$};
+  % the energy of any class
+  \node[fe] (F) at (6.35,0.6) {\footnotesize $F^{k}_\theta(x,u)$};
+  \draw[flow] (4.84,0.6) -- (F) node[midway, above=0pt, lbl] {soft min};
+  % the descent on u
+  \draw[upd] (F.south) -- (6.35,-0.55) -- (1.25,-0.55) -- (w.south);
+  \node[fill=white, inner sep=1.5pt, text=violet!70!black] at (3.6,-0.55)
+    {\footnotesize $u\leftarrow u-\sigma_k\,\partial_u F^{k}_\theta$};
+  \node[lbl] at (3.6,-0.92) {three steps per level, $k=1,\dots,K$};
+  % losses
+  \node[loss] (lc) at (4.6,1.55) {$\mathcal{L}_{\text{cls}}$};
+  \draw[cmp] (lc) -- (4.6,1.03);
+  \node[lbl, right=0pt] at (lc.east) {label $y$};
+  \node[loss] (lf) at (7.75,0.6) {$\mathcal{L}_{\text{far}}$};
+  \draw[cmp] (F) -- (lf);
+  \node[lbl, above=0pt] at (lf.north) {far $\tilde u^{-}$};
+  \node[loss] (ls) at (7.75,-0.3) {$\mathcal{L}_{\text{slope}}$};
+  \draw[cmp] (6.35,-0.3) -- (ls);
+  \node[lbl, below=0pt] at (ls.south) {noise $\varepsilon$};
+  % ---- the learned landscapes, from wide to narrow ----
+  \begin{scope}[xshift=-0.5cm]
+  \node[lbl] at (11.0,1.85) {one learned landscape per level};
+  \draw[->, line width=0.5pt] (9.3,-0.8) -- (12.8,-0.8) node[right=-1pt] {$u$};
+  \draw[densely dotted, line width=0.4pt, black!45] (11.9,-0.8) -- (11.9,1.6);
+  \draw[line width=0.5pt] (9.8,-0.8) -- ++(0,-0.06) node[below=0pt, lbl] {$0$};
+  \draw[line width=0.5pt] (11.9,-0.8) -- ++(0,-0.06) node[below=0pt, lbl] {$\hat u$};
+  \draw[line width=0.8pt, blue!55!black] plot[domain=9.3:12.65, samples=60, smooth, variable=\x]
+    ({\x}, {1.05+0.55*(1-exp(-((\x-11.9)^2)/3.38))});
+  \draw[line width=0.8pt, blue!55!black] plot[domain=9.3:12.65, samples=80, smooth, variable=\x]
+    ({\x}, {0.25+0.5*(1-exp(-((\x-11.9)^2)/0.6))});
+  \draw[line width=0.8pt, blue!55!black] plot[domain=9.3:12.65, samples=160, smooth, variable=\x]
+    ({\x}, {-0.55+(0.45+0.05*sin(500*(\x-11.9)))*(1-exp(-((\x-11.9)^2)/0.065))});
+  \node[left=0pt] at (9.3,1.5)  {$\sigma_1$};
+  \node[left=0pt] at (9.3,0.74) {$\sigma_k$};
+  \node[left=0pt] at (9.3,-0.1) {$\sigma_K$};
+  % the descent: across the wide valley first, then down the levels
+  \node[dot] (p0) at (9.8,1.451) {};
+  \node[dot] (p1) at (11.0,1.167) {};
+  \node[dot] (p2) at (11.6,1.065) {};
+  \node[dot] (q1) at (11.6,0.320) {};
+  \node[dot] (q2) at (11.82,0.255) {};
+  \node[dot] (r1) at (11.82,-0.511) {};
+  \node[dot] (r2) at (11.9,-0.55) {};
+  \draw[->, line width=0.5pt, violet!70!black] (p0) -- (p1);
+  \draw[->, line width=0.5pt, violet!70!black] (p1) -- (p2);
+  \draw[->, line width=0.5pt, violet!70!black, densely dotted] (p2) -- (q1);
+  \draw[->, line width=0.5pt, violet!70!black, densely dotted] (q2) -- (r1);
+  \end{scope}
+\end{tikzpicture}

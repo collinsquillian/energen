@@ -1,8 +1,7 @@
-% Figure 3, wrapped to the right of the "Energy Landscape" paragraph of Section 3 (TikZ). Input from sections/03_method.tex after the first sentence of that paragraph, so the figure starts one line below the heading; needs \usepackage{wrapfig} and the styles loaded by fig1_square.tex.
-\begin{wrapfigure}[18]{r}{0.37\linewidth}
+% Figure 2, a figure of one column (TikZ). Input from sections/03_method.tex before the "Recognition as Energy Minimization" paragraph; needs the styles loaded by fig1_square.tex.
+\begin{figure}[t]
   \centering
-  \vspace{-11pt}
   \input{figures/fig3_landscape.tikz}
   \caption{Energy of an image $x$ of a rotated mug. Each reference $r$ gives one curve over the rotation $t$. The images show $x$ after $t$ is applied. The lowest minimum gives $(\hat r,\hat t)$.}
   \label{fig:landscape}
-\end{wrapfigure}
+\end{figure}

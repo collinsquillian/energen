@@ -1,45 +1,26 @@
-\section{Experiments}
+\subsection{Experimental Setup}
 \label{sec:experiments}
 
 We train each of the two models in a supervised and in a less supervised regime, which gives the four configurations of \Cref{tab:regimes}. The linear latent model is trained on one kind of change, rotation. The annealed model is trained on rotation, zoom and shift at once. In every configuration the training views cover a limited range of each kind of change, and the question is how well recognition holds for test views inside this range and outside it.
 
-\begin{table}[!htb]
+\begin{table*}[!htb]
   \centering
-  \footnotesize
-  \caption{\textbf{The two models and their two regimes.} Each column is one configuration and one file in \texttt{configs/}. Grey entries are unchanged from the column to their left.}
+  \small
+  \caption{\textbf{What each of the four configurations is given in training.}}
   \label{tab:regimes}
-  \setlength{\tabcolsep}{4pt}
-  \renewcommand{\arraystretch}{1.15}
-  \newcommand{\same}[1]{\textcolor{black!50}{#1}}
-  \begin{tabular}{>{\raggedright\arraybackslash}p{0.14\linewidth}
-                  >{\raggedright\arraybackslash}p{0.185\linewidth}
-                  >{\raggedright\arraybackslash}p{0.185\linewidth}
-                  >{\raggedright\arraybackslash}p{0.185\linewidth}
-                  >{\raggedright\arraybackslash}p{0.185\linewidth}}
+  \begin{tabular}{lcccc}
     \toprule
-    & \multicolumn{2}{c}{\textbf{Linear latent model} (\Cref{sec:inference,sec:learning,sec:ladder})} & \multicolumn{2}{c}{\textbf{Annealed model} (\Cref{sec:annealed})} \\
+    & \multicolumn{2}{c}{\textbf{Linear latent model}} & \multicolumn{2}{c}{\textbf{Annealed model}} \\
     \cmidrule(lr){2-3}\cmidrule(lr){4-5}
-    & \textbf{supervised} & \textbf{less supervised} & \textbf{supervised} & \textbf{less supervised} \\
+    & supervised & less supervised & supervised & less supervised \\
     \midrule
-    \multicolumn{5}{l}{\textsc{What training is given}} \\[1pt]
-    \quad label & of every view & none; $1{,}000$ labelled upright images after training & of every view & \same{of every view} \\
-    \quad state or pose & of every view & none & of every view & none; training views are mostly near upright \\
-    \quad change between two views & given & inferred by the model, scaled to a given unit $u$ & not used & \same{not used} \\
-    \addlinespace[6pt]
-    \multicolumn{5}{l}{\textsc{The model}} \\[1pt]
-    \quad transformation acts on & the embedding, linearly, by fixed generators & \same{the embedding} & the image, by a warp & \same{the image} \\
-    \quad kinds of change & rotation & \same{rotation} & rotation, zoom, shift & \same{rotation, zoom, shift} \\
-    \quad energy & distance to a reference after the action, \Cref{eq:energy-generic} & \same{distance to a reference} & a network of the un-warped image, \Cref{eq:annealed} & \same{a network of the un-warped image} \\
-    \quad references & one learned prototype per class & $1{,}000$ embedded exemplars & one output of the network per class & \same{one output per class} \\
-    \quad coarse landscapes & blur in closed form, \Cref{eq:blur} & \same{blur in closed form} & one learned landscape per noise level & \same{learned} \\
-    \addlinespace[6pt]
-    \multicolumn{5}{l}{\textsc{Training}} \\[1pt]
-    \quad losses & $\mathcal{L}_{\text{pred}}$, $\mathcal{L}_{\text{auto}}$, $\mathcal{L}_{\text{trans}}$, $\mathcal{L}_{\text{land}}$ & $\mathcal{L}_{\text{pred}}$, $\mathcal{L}_{\text{auto}}$, $\mathcal{L}_{\text{trans}}$ & $\mathcal{L}_{\text{slope}}$, $\mathcal{L}_{\text{cls}}$, $\mathcal{L}_{\text{far}}$ & \same{$\mathcal{L}_{\text{slope}}$, $\mathcal{L}_{\text{cls}}$, $\mathcal{L}_{\text{far}}$} \\
-    \quad noise is added to & -- & -- & the un-warp that undoes the pose & the view as it comes \\
-    \quad configuration & \texttt{linear\_\allowbreak supervised} & \texttt{linear\_\allowbreak less\_\allowbreak supervised} & \texttt{annealed\_\allowbreak supervised} & \texttt{annealed\_\allowbreak less\_\allowbreak supervised} \\
+    Kinds of change & \multicolumn{2}{c}{rotation} & \multicolumn{2}{c}{rotation, zoom, shift} \\
+    Labels & every view & $1{,}000$, after training & every view & every view \\
+    State or pose of a view & given & withheld & given & withheld \\
+    Change between two views & given & inferred & \multicolumn{2}{c}{not used} \\
     \bottomrule
   \end{tabular}
-\end{table}
+\end{table*}
 
 \paragraph{Data.}
 All runs use MNIST \citep{lecun1998gradient}, with $55{,}000$ images for training, $5{,}000$ held out for validation and the $10{,}000$ official test images. An image is padded to $32\times32$ pixels and shown under a circular mask. Every view, the untransformed one included, is drawn from the upright image smoothed by half a pixel, with every pixel the mean of $2\times2$ sample points, so that the sharpness of a view does not give away its pose.
@@ -48,7 +29,7 @@ All runs use MNIST \citep{lecun1998gradient}, with $55{,}000$ images for trainin
 For the linear latent model the training states are rotations by multiples of $10^\circ$ in $[-60^\circ,60^\circ]$, and a training pair shows one image in two of these states. Test views cover the full circle in steps of $5^\circ$. For the annealed model a training view is rotated within $\pm60^\circ$, zoomed by a factor between $1/1.3$ and $1.3$ and shifted by up to $3$ pixels along each axis, all at once. Its test conditions sweep one kind of change across and beyond its span, the rotation over the full circle in steps of $15^\circ$, the zoom from $0.55$ to $1.5$ and the shift from $-6$ to $6$ pixels, while the other two kinds are drawn within their spans. We call a test view \emph{inside} if the swept value lies within the range of the training views and \emph{outside} otherwise. For rotation, outside means two thirds of the circle.
 
 \paragraph{Models and Training.}
-The encoder of the linear latent model has three convolutions of stride two with $32$, $64$ and $128$ channels and a linear layer to an embedding of $D=72$ numbers, of which $8$ are left in place by the action and the others turn in pairs at the frequencies $1$ to $8$, four pairs per frequency. The candidate grid has $36$ rotations, $10^\circ$ apart. Training runs for $30$ epochs of Adam with a learning rate of $10^{-3}$ and batches of $128$ pairs. In the supervised regime the checkpoint with the highest validation accuracy inside the training range is kept, and accuracy outside the range is never selected on. In the less supervised regime the final model is kept, the unit is $u=52.9^\circ$, the root mean square of the change between two training states, and the embeddings have length $5$. The network of the annealed model has three convolutions of stride two with $64$, $128$ and $256$ channels, an embedding of the noise level and two hidden layers of $512$ units. It is trained for $36{,}000$ steps of Adam on batches of $256$ views, with a learning rate of $10^{-3}$ that rises over the first $200$ steps and then falls to zero along a cosine. No loss weight was tuned for either model.
+The encoder of the linear latent model has three convolutions of stride two with $32$, $64$ and $128$ channels and a linear layer to an embedding of $D=72$ numbers, of which $8$ are left in place by the action and the others turn in pairs at the frequencies $1$ to $8$, four pairs per frequency. The candidate grid has $36$ rotations, $10^\circ$ apart. The descent takes steps of at most $10^\circ$ and passes through five blur widths, from $90^\circ$ down to $5.6^\circ$, before it ends on the energy itself. Training runs for $30$ epochs of Adam with a learning rate of $10^{-3}$ and batches of $128$ pairs. In the supervised regime the checkpoint with the highest validation accuracy inside the training range is kept, and accuracy outside the range is never selected on. In the less supervised regime the final model is kept, the unit is $u=52.9^\circ$, the root mean square of the change between two training states, and the embeddings have length $5$. The network of the annealed model has three convolutions of stride two with $64$, $128$ and $256$ channels, an embedding of the noise level and two hidden layers of $512$ units. Its parameters $u$ are counted in units of $90^\circ$ of rotation, a zoom by $1.5$ and a shift of $4$ pixels, so that one width serves all kinds, and the ten widths fall geometrically from $1$ to $2/90$ of a unit. The contrast $\mathcal{L}_{\text{far}}$ compares with un-warps turned by more than $3\sigma_k$, and with $64$ further ones per step that the model's own descent, started far from the answer, fails to bring back \citep{du2024ired}. In the less supervised regime the poses of the training views are drawn from a Gaussian around upright with a standard deviation of $20^\circ$ of rotation, and of the same share of the span for zoom and shift. It is trained for $36{,}000$ steps of Adam on batches of $256$ views, with a learning rate of $10^{-3}$ that rises over the first $200$ steps and then falls to zero along a cosine. No loss weight was tuned for either model.
 
 \paragraph{Evaluation.}
-All numbers are from the test images and from three seeds per configuration, as mean and standard deviation over seeds. The linear latent model is evaluated on $2{,}000$ test images at each of the $72$ angles, the annealed model on $1{,}000$ test images under each of its $42$ conditions. Besides the accuracy we report how well the transformation is inferred. For the linear latent model, the \emph{grid readout} evaluates \Cref{eq:readout} on all candidates and references without any descent and serves as the reference for what a perfect search over the same energy would find. \todo{a feed-forward classifier trained on the same views as a baseline; so far only from exploratory code}
+All numbers are from the test images and from three seeds per configuration, as mean and standard deviation over seeds. The linear latent model is evaluated on $2{,}000$ test images at each of the $72$ angles, the annealed model on $1{,}000$ test images under each of its $42$ conditions. Besides the accuracy we report how well the transformation is inferred. In the less supervised regime of the linear latent model nothing fixes the direction in which a turn is counted, so its inferred rotations are scored up to this sign. For the linear latent model, the \emph{grid readout} evaluates \Cref{eq:energy-generic} on all candidates and references without any descent and serves as the reference for what a perfect search over the same energy would find. \todo{a feed-forward classifier trained on the same views as a baseline; so far only from exploratory code}

@@ -1,16 +1,25 @@
 \section{Background and Related Work}
 \label{sec:related}
 
-\begin{itemize}
-  \item Energy-based models
-  \item Transformation as an explicit variable
-  \item Mental rotation
-  \item Adversarial perturbation as a probe
-  \item Psychophysical laws of generalization
-\end{itemize}
+% The five topics were a list of headings until 2026-12-05; the text under them is from the midterm report.
+We draw on the literature from three main streams of research: on energy-based models \citep{lecun2006tutorial}, on learning transformations as linear operations in a latent space \citep{hinton2011transforming}, and on mental rotation in cognitive science \citep{shepard1971mental}.
 
+\paragraph{Energy-based models.}
+Energy-based models allow us to formalize recognition of an object and its transformation as a search over latent variables \citep{lecun2006tutorial}. Kaba et al.\ \citep{kaba2023canonicalization} and Osadchy et al.\ \citep{osadchy2007synergistic} minimize the energy over rotation of some stimulus, using a hand-designed manifold with a simpler version of our embedding.
 % Energy-based models. citations to restore: lecun2006tutorial, du2019implicit, du2021improved, du2022irem, gladstone2025ebt
+
+\paragraph{Transformation as an explicit variable.}
+Recognizing objects under a transformation, such as a rotation, a translation or a change of scale or viewpoint, is typically formulated as a feed-forward map from an image to a label, in which the representation is trained to be invariant. Capsule networks \citep{sabour2017dynamic} and transforming autoencoders \citep{hinton2011transforming} keep the transformation in an equivariant embedding. However, they also infer these parameters feed-forward. In this work, we instead search over the transformation explicitly.
 % Transformation as an explicit variable. citations to restore: memisevic2007unsupervised, memisevic2010factored, memisevic2013relate, sigaud2015gated, hinton2011transforming, cohen2016group, perin2025symmetries
+
+\paragraph{Mental rotation.}
+\todo{to be written}
 % Mental rotation. citations to restore: shepard1971mental, cooper1973chronometric, georgopoulos1989mental, zacks2008neuroimaging, ding2014mental, khazoum2025mental, tuggener2025amr, aubret2026reassessing
+
+\paragraph{Adversarial perturbation as a probe.}
+\todo{to be written}
 % Adversarial perturbation as a probe. citations to restore: szegedy2014intriguing, goodfellow2015explaining, madry2018towards, ilyas2019features, madan2025cmasearch
+
+\paragraph{Psychophysical laws of generalization.}
+\todo{to be written}
 % Psychophysical laws of generalization. citations to restore: shepard1987universal, peterson2018evaluating

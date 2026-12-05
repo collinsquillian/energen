@@ -1,85 +1,121 @@
 % ============================================================
-% PHYS-240 project paper -- official NeurIPS 2026 style.
-%
-% Track/option is set on the \usepackage{neurips_2026} line below:
-%   (no option)  submission: anonymized + line numbers (for peer review)
-%   [preprint]   named author, "Preprint. Work in progress." footer  <- default here
-%   [final]      camera-ready (only for accepted papers)
-% See neurips_2026.tex header comments for all tracks.
+% PHYS-240 / Neuro 240 -- final report.
+% Same format as the midterm and interim reports (../midterm, ../interim):
+% layout modelled on a Nature article, with a left-aligned title block, bold
+% summary paragraph, sans-serif headings and superscript citations.
+% Build:  latexmk -pdf main.tex   -> build/main.pdf
+% Edit sections/*.tex, not this file. Citations resolve against
+% ../shared/references.bib (see latexmkrc).
 % ============================================================
-\documentclass{article}
+\documentclass[10pt,twocolumn]{article}
 
-\PassOptionsToPackage{numbers,compress}{natbib}
-\usepackage[preprint]{neurips_2026}   % course paper -> preprint (shows author)
-
-% ---- packages from the official shell ----------------------
+% ---- page and fonts -----------------------------------------
+\usepackage[letterpaper, textwidth=7in, textheight=9.7in]{geometry}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{hyperref}
-\usepackage{url}
-\usepackage{booktabs}
-\usepackage{amsfonts}
-\usepackage{nicefrac}
+\renewcommand{\rmdefault}{ptm}   % Times
+\renewcommand{\sfdefault}{phv}   % Helvetica, for title and headings
 \usepackage{microtype}
 \usepackage{xcolor}
 
-% ---- added for this paper -----------------------------------
+% ---- packages -----------------------------------------------
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{graphicx}
 \usepackage{array}             % >{\raggedright} table columns
-\usepackage{tikz}              % model schematic (sections/fig_model.tex)
+\usepackage{booktabs}
+\usepackage{tikz}              % model schematics (figures/*.tikz)
 \usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,bbox}
 \usepackage{subcaption}        % subfigures (Figure 1)
-\usepackage{wrapfig}           % figures wrapped by text (Figures 2 and 3)
-\setlength{\columnsep}{20pt}   % gap between a wrapped figure and the text beside it (the paper is single-column, so nothing else uses it)
-% Keep the space around display equations from being compressed to fit more on a page. The style lets it shrink from 7pt to 2pt, which makes equation-heavy pages look crammed. The natural spacing is unchanged. Delete this block to restore the style default.
-\makeatletter
-\g@addto@macro\normalsize{\abovedisplayskip 7\p@ \@plus 2\p@ \@minus 1\p@ \belowdisplayskip\abovedisplayskip \belowdisplayshortskip 4\p@ \@plus 3\p@ \@minus 1\p@}
-\makeatother
-\normalsize
-\usepackage{enumitem}          % [label=(\alph*)] lists
+\setlength{\columnsep}{20pt}   % gap between the two columns (each is 3.36in wide)
+\emergencystretch=1.5em       % lets a narrow column take a looser line where it would otherwise run into the gap
+\usepackage[super,sort&compress]{natbib}
+\usepackage[colorlinks,allcolors=blue!45!black]{hyperref}
 \usepackage{cleveref}          % load after hyperref
+\usepackage{flushend}          % equal columns on the last page
 
 % ---- macros -------------------------------------------------
 \newcommand{\Egy}{E_\theta}                 % energy function
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
-\graphicspath{{figures/}}
+\graphicspath{{figures/}{../interim/}}   % fig_landscape.pdf and fig_annealed.pdf are the interim report's, written by ../interim/results.py
+\input{../interim/numbers}   % the numbers quoted in Section 4, written by ../interim/results.py
 
-% ============================================================
-\title{Training for and Probing Generalizing Invariances\\
-in Energy-Based Models}
+% ---- headings: sans-serif, bold, left-aligned ----------------
+% Numbered here, unlike in the midterm and interim reports: the text refers to its sections by number.
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}{-2.4ex \@plus -.6ex \@minus -.2ex}{0.9ex}{\normalfont\sffamily\bfseries\large\raggedright}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-2ex \@plus -.5ex \@minus -.2ex}{0.6ex}{\normalfont\sffamily\bfseries\normalsize\raggedright}}
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}{1.4ex \@plus .4ex \@minus .2ex}{-0.6em}{\normalfont\sffamily\bfseries\small}}
+\makeatother
 
-\author{%
-  Jonas Witt \\
-  Harvard University \\
+% ---- captions and cross-references: "Fig. 1 | ...", "equation (1)" ----
+\DeclareCaptionLabelSeparator{bar}{\,\,|\,\,}
+\captionsetup{font=small, labelfont={bf,sf}, labelsep=bar, justification=justified, singlelinecheck=false}
+\renewcommand{\figurename}{Fig.}
+\captionsetup[subfigure]{font=footnotesize, labelfont=md, labelsep=space, justification=centering, singlelinecheck=true}
+\crefname{figure}{Fig.}{Figs.}
+\Crefname{figure}{Figure}{Figures}
+\crefname{equation}{equation}{equations}
+\Crefname{equation}{Equation}{Equations}
+
+% ---- references: Nature format --------------------------------
+\setcitestyle{citesep={,}}               % superscripts read 1,2 and not 1;2
+\renewcommand{\bibnumfmt}[1]{#1.}        % list labels read "1." and not "[1]"
+\renewcommand{\bibfont}{\normalsize}       % same size as the body text
+\setlength{\bibsep}{0pt plus 1pt}
+
+% ---- title block ---------------------------------------------
+\newcommand{\reportdate}{\number\day~\ifcase\month\or January\or February\or March\or April\or May\or June\or July\or August\or September\or October\or November\or December\fi~\number\year}
+% \metaline{left}{right}: one meta line with a left-aligned and a right-aligned part
+\newcommand{\metaline}[2]{\makebox[\linewidth]{#1\hfill #2}}
+% \titleblock{title}{authors}{meta lines: document type, course, date}
+\newcommand{\titleblock}[3]{%
+  \begingroup
+  \setlength{\parindent}{0pt}\raggedright
+  {\sffamily\bfseries\fontsize{20}{24}\selectfont #1\par}
+  \vspace{10pt}
+  {\sffamily\bfseries\normalsize #2\par}
+  \vspace{4pt}
+  {\sffamily\footnotesize #3\par}
+  \vspace{8pt}{\color{black!25}\hrule height 0.4pt}\vspace{10pt}
+  \endgroup
 }
+% The summary paragraph that opens the report, set in bold.
+\newenvironment{summary}{\noindent\bfseries\ignorespaces}{\par\medskip}
+% End matter (declarations), set at body size with a run-in heading: \begin{declaration}{heading} ... \end{declaration}
+\newenvironment{declaration}[1]{\par\addvspace{2.2ex}\noindent{\sffamily\bfseries #1}\quad\ignorespaces}{\par}
+
+\hypersetup{pdftitle={Training for and Probing Generalizing Invariances in Energy-Based Models: Final Report}, pdfauthor={Jonas Witt}}
 
 \begin{document}
-\maketitle
+\raggedbottom   % a column that cannot be filled ends short instead of being stretched around its figures
 
-\begin{abstract}
+% Title block and summary span both columns; the text below them runs in two.
+\twocolumn[{%
+\titleblock
+  {Training for and Probing Generalizing Invariances in Energy-Based Models}
+  {Jonas Witt}
+  {\metaline{Individual project}{Final report}\\
+   \metaline{PHYS-240 / Neuro 240, Harvard University}{\reportdate}}
+
+\begin{summary}
 \input{sections/00_abstract}
-\end{abstract}
+\end{summary}
+\vspace{6pt}
+}]
 
-\input{sections/01_intro}
-\input{sections/02_related}
-\raggedbottom
-\pagebreak
-\input{sections/03_method}
-\input{sections/04_experiments}
-\input{sections/05_results}
-\input{sections/06_conclusion}
+% Sections as the course asks for them (grading/): introduction, related work, methods, results,
+% discussion and conclusion, AI reflection. The numbers of the files are older than this order.
+\input{sections/01_intro}           % 1 Introduction
+\input{sections/02_related}         % 2 Background and Related Work
+\input{sections/03_method}          % 3 Methods: the three models
+\input{sections/04_experiments}     %   3.4 Experimental Setup
+\input{sections/05_results}         % 4 Results
+\input{sections/06_conclusion}      % 5 Discussion and Conclusion
+\input{sections/07_ai_reflection}   % 6 AI Reflection
 
-\raggedbottom
-\pagebreak
-\bibliographystyle{plainnat}
+\bibliographystyle{naturemag}   % Nature format, numbered in order of citation. It carries no author names, so write them out instead of using \citet
 \bibliography{references}   % resolved via BIBINPUTS -> ../shared/ (see latexmkrc); references.bib symlink covers plain pdflatex/bibtex builds
-
-% ---- NeurIPS paper checklist (required for actual NeurIPS submission;
-%      keep commented for the course paper unless the assignment asks for it) ----
-% \newpage
-% \input{checklist.tex}
 
 \end{document}

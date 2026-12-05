@@ -1,0 +1,10 @@
+% The joint model for 3D rotation (TikZ): the embedding and its fixed turn from Figure 1(b), the network,
+% its levels and the descent from Figure 1(c). Uses the styles and the zoom of Figure 1 (figures/fig1_square.tex,
+% input before this file), so the fonts of the two figures are equal. Input from sections/03_method.tex;
+% the PNG preview is built by fig1_png.sh.
+\begin{figure*}[t]
+  \centering
+  \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig8_joint.tikz}}}
+  \caption{\textbf{The joint model for rotation in 3D.} The view is encoded once and the candidate rotation $R$ turns its embedding by a fixed matrix $\rho(R)$, as in \Cref{fig:square-b}: some coordinates stay in place, triples turn as vectors and $3\times3$ blocks as matrices. A network assigns the turned embedding one energy per class at each level and the descent turns $R$ from wide to narrow levels, as in \Cref{fig:annealed-arch}. In training, $\rho(R)\,z$ with the rotation between two views of an object is also held to the second view by the pair losses of \Cref{fig:square-b}. Right: the top of the object after the turn $R$, for one view. A descent starts from each of six fixed rotations and ends where the object stands (shaded: within $30^\circ$). An end that rests far from standing, $R^{-}$, is given a higher energy by $\mathcal{L}_{\text{far}}$, and the end with the lowest energy is read.}
+  \label{fig:joint}
+\end{figure*}
