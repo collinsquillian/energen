@@ -106,7 +106,7 @@ def test_volumetric_geometry_and_c12_heading_invariance(tmp_path):
     assert torch.allclose(e0, e_spin, atol=1e-5)
     assert torch.allclose(any_class(e0), model.pose_energies(z, R0, k), atol=1e-5)
 
-    # Chunked evaluation slope matches unchunked slope bit-for-bit up to float precision
+    # Chunked evaluation slope matches unchunked slope up to float precision
     g_full, o_full = slope(model, z, R0, k)
     model.chunk_eval = 2
     g_chunk, o_chunk = slope(model, z, R0, k)

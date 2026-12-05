@@ -1,7 +1,9 @@
 """Live cluster status & ETA dashboard (`energen status` / `bash scripts/status.sh`).
 
-Uses only the Python standard library + `ebm.existing` (zero torch imported), reading only the
-head and tail of active Slurm logs so it runs in <0.3s on memory-limited login nodes.
+Reads the job manifests that `scripts/paper_suite.py manifest` writes (experiments/manifests/*.tsv),
+the run folders and the Slurm queue. Needs the standard library, yaml, `ebm.config` and `ebm.existing`
+and never loads torch; it reads only the head and tail of active Slurm logs, so it runs quickly on
+memory-limited login nodes.
 """
 from __future__ import annotations
 

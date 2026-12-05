@@ -1,4 +1,7 @@
-"""What a training step asks of the model, or of the baseline. Batches are a function of (seed, step)."""
+"""What a training step asks of the model, or of the baseline. Batches are a function of (seed, step).
+
+The vol model's step is vol.training_losses_vol; the sim3 model's, and the baseline's when zoom or shift
+are on, is sim3.training_losses_sim3. `total` weighs the losses of all of them."""
 from __future__ import annotations
 
 import math

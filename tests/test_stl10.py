@@ -1,4 +1,4 @@
-"""STL-10 at several resolutions: larger images, the residual network, and the six runs of scripts/stl10_runs.sh."""
+"""STL-10 at several resolutions: larger images, the residual network, and the 33 runs of scripts/stl10_runs.sh."""
 from __future__ import annotations
 
 import io

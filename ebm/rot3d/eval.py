@@ -1,4 +1,5 @@
-"""The test of a model over tilts."""
+"""The test of a model over tilts. Runs with zoom or shift (model sim3, or flat with their spans) are
+tested by sim3.evaluate_sim3 instead, and their records and summaries are those of sim3.py."""
 from __future__ import annotations
 
 import math

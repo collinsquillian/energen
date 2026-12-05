@@ -1,4 +1,4 @@
-"""The annealed model: an energy over the parameters of a warp (report, Section 3.4).
+"""The annealed model: an energy over the parameters of a warp (report, Section 3.2).
 
 Recognition is again energy minimization over a transformation, but the
 transformation acts on the image itself, by a warp that is built in, and the
@@ -9,7 +9,7 @@ landscape per noise level (after IRED, Du, Mao and Tenenbaum, 2024).
     warp        the five parameters of a pose, the two resamplings, the kinds of change
     energy      the network (one energy per class and level; plain or residual) and its slope with respect to the un-warp
     losses      what the network is shown (draw); slope matching, class cross-entropy, far-turn
-                contrast, hard negatives; `reach` keeps it all near upright
+                contrast, hard negatives; `reach` (how far) and `beyond` (how many) bound what lies beyond the spans
     inference   descent level by level from the view as given; several starts
     eval        every kind swept across and beyond its training span
     train       the training loop

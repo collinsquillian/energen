@@ -2,14 +2,21 @@
 
 A run is fully described by its config file. `family` names the model:
 
-    linear     encoder, linear latent action and decoder (report, Sections 3.1 to 3.3);
+    linear     encoder, linear latent action and decoder (report, Section 3.1);
                sections data, model, loss, train
     annealed   an energy over the parameters of a warp, learned at several noise
-               levels (report, Section 3.4); section annealed
+               levels (report, Section 3.2); sections data, annealed
     cnn        a plain feed-forward classifier, the baseline of either model (ebm/cnn.py);
                section cnn, and the sections of the model it is compared with
     rot3d      objects under 3D rotation: a latent that turns with the object, or the
-               feed-forward baseline on the same encoder (ebm/rot3d); section rot3d
+               feed-forward baseline on the same encoder (ebm/rot3d; report, Section 3.3); section rot3d
+    vlm        a vision-language model asked on the test views of rot3d; nothing is trained
+               (ebm/rot3d/vlm.py); sections rot3d, vlm
+    clip       CLIP on the same views, zero-shot or a linear layer on its frozen features (ebm/rot3d/clip.py);
+               sections rot3d, clip
+
+`resumable` and `same_run` at the end decide when a saved run is the run a config describes;
+a field added later must compare equal at the value the runs before it had.
 """
 from __future__ import annotations
 
@@ -155,8 +162,8 @@ class TrainConfig:
     lr_ramp: int = 0                  # steps over which the learning rate rises from zero
     log_every: int = 50               # steps between lines in metrics.jsonl
     eval_every: int = 1               # epochs between validations; last.pt is written every epoch
-    # Readout whose in-range validation accuracy picks best.pt: descent | grid. Selection
-    # reads validation labels; `last` selects nothing and keeps the final model.
+    # Readout whose in-range validation accuracy picks best.pt: descent | grid (the CNN baseline on
+    # linear views: direct). Selection reads validation labels; `last` selects nothing and keeps the final model.
     select_on: str = "descent"
 
 
@@ -315,7 +322,7 @@ class Rot3dConfig:
     invariant: int = 16               # numbers of the latent that stay under a turn
     vectors: int = 16                 # triples, which turn as vectors
     matrices: int = 8                 # 3 x 3 blocks, which turn as matrices
-    vol_channels: int = 16            # channels of the 8 x 8 x 8 voxel latent (model: vol)
+    vol_channels: int = 16            # channels of the 8 x 8 x 8 voxel latent (model: vol and sim3)
     decode: int = 32                  # side of the pictures the pair losses decode, pooled from the views
 
     # --- noise levels (latent) ---
@@ -332,11 +339,11 @@ class Rot3dConfig:
     # against the other pairs. regress: where the top points, from the given poses.
     contrast: float = 0.0
     regress: float = 0.0
-    # latent: weight of the ranking of resting poses, as `contrast` with `hard` of the annealed model. At every step
+    # latent, vol, sim3: weight of the ranking of resting poses, as `contrast` with `hard` of the annealed model. At every step
     # the model descends as in its test (`starts`, `descend_from`) from every view of the batch; where it comes to
     # rest further than `far` degrees from standing, the energy there is to be above the energy at the answer.
     rank: float = 0.0
-    nce: float = 0.0                  # vol: weight of S^2 pose InfoNCE against cube faces and random far tilts
+    nce: float = 0.0                  # vol, sim3: weight of the pose InfoNCE against cube faces and random far tilts (sim3: also wrong zoom and shift)
     per_area: bool = False            # scale pair auto/pred MSE by (32 / decode)^2 when decode != 32
     far: float = 30.0
 
@@ -412,7 +419,7 @@ class ClipConfig:
 @dataclass
 class Config:
     # --- identity ---
-    family: str = "linear"            # linear | annealed | cnn | rot3d | vlm: which model the run trains (vlm: asks)
+    family: str = "linear"            # linear | annealed | cnn | rot3d | vlm | clip: which model the run trains (vlm: asks; clip: reads frozen features)
     name: str = "debug"
     seed: int = 0
 

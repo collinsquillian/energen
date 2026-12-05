@@ -2,6 +2,10 @@
 8x8x8 3D voxel feature grid rotated via trilinear resampling, scored by a cylindrical
 TOP-aligned energy head that is invariant to compass heading spin around TOP, and supervised
 with orthographic ray-collapse view decoding.
+
+Rotation only, as the latent model: the model's descent, test and pose page (model.py, eval.py,
+poses.py) serve it unchanged; its training step is `training_losses_vol` below. sim3.py reuses the
+sampler, the 3D convolution and `rel_dist` from here.
 """
 from __future__ import annotations
 
@@ -106,7 +110,11 @@ class CylBlock(nn.Module):
 
 class VolumetricLatent(nn.Module):
     """2D->3D volumetric encoder, trilinear SO(3) turn, cylindrical TOP-aligned energy head,
-    and orthographic ray-collapse decoder. Drop-in compatible with ebm.rot3d.model.Latent.
+    and orthographic ray-collapse decoder. Has the `prepare`, `turn` and `energies` of
+    ebm.rot3d.model.Latent, so its descent and test are the latent model's; not its losses.
+
+    `energies` = pose energy (with the level) minus the class log-probabilities (without it), so the
+    any-class energy is the pose energy alone (`pose_energies`).
     """
 
     def __init__(

@@ -90,6 +90,9 @@ def rot3d_table(records: pd.DataFrame, ends: pd.DataFrame, path: Path) -> list[P
     The descent is that of the run's test. If a run of the table descends otherwise than from the view
     as given through every level, two more columns say what that blind descent reads and for how many
     views some start of the run's test found the pose, whichever end the energy picked.
+    If the records hold the conditions of a Sim(3) test (column `op`), four more columns read accuracy
+    beyond the spans of tilt, zoom, shift and all three at once; the shares of where the descent ends
+    are then left out when no run recorded them.
     Writes a bare tabular (booktabs) and the same as plain text beside it.
     """
     rows = records[(records.objects == "unseen") & (records.weights == "final")]

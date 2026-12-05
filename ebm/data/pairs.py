@@ -1,4 +1,4 @@
-"""Rung-1 training data: one image under two sampled states."""
+"""Training data of the linear latent model: one image under two sampled states."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,7 +22,7 @@ class PairBatch:
     three are derived from the two states, and t_ab = t_a - t_b. Differences of
     states are only valid for kinds of change that commute.
     """
-    x_a: torch.Tensor                 # [B, 1, S, S] in [0, 1]
+    x_a: torch.Tensor                 # [B, C, S, S] in [0, 1]; C: 1 grey, 3 colour
     x_b: torch.Tensor
     phi_a: torch.Tensor               # [B, n] state of each view; 0 = upright
     phi_b: torch.Tensor
