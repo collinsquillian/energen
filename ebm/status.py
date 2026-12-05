@@ -40,7 +40,7 @@ def _parse_slurm_log(log_path: Path) -> tuple[str, str, str, str]:
             gpu = g.replace("NVIDIA ", "").split(",")[0].strip() or "-"
         if line.startswith("task=") and "target=" in line:
             m_t = re.search(r"target=(\S+)", line)
-            m_a = re.search(r"arg=(.*)", line)
+            m_a = re.search(r"arg=(.*?)(?:\s+restart=\S+)?\s*$", line)   # an eval's argument holds spaces
             m_k = re.search(r"kind=(\S+)", line)
             if m_t:
                 t = Path(m_t.group(1)).stem
