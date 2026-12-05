@@ -133,9 +133,30 @@ def test_a_step_of_every_vol3d_config(tmp_path, name):
     loss.backward()
     assert torch.isfinite(loss)
     assert all(p.grad is not None for p in (model.lift.weight, model.pose_head[0].weight, model.cls_head[0].weight))
+    again = training_losses(model, shapes, a, sigma, 0, 0)                  # a batch is a function of seed and step
+    assert torch.allclose(again["classify"], out["classify"], atol=1e-5)
+    assert not torch.allclose(training_losses(model, shapes, a, sigma, 0, 1)["classify"], out["classify"])
 
 
-def test_vol3d_trains_resumes_writes_poses_and_reports(tmp_path):
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="the hand-written sampler runs on MPS only")
+def test_the_sampler_of_mps_agrees_with_grid_sample():
+    # sample3d has two paths: grid_sample (CPU, the cluster's CUDA) and a hand-written one on MPS (the Mac's checks)
+    g = torch.Generator().manual_seed(0)
+    V = torch.randn(2, 3, 8, 8, 8, generator=g)
+    pts = 1.3 * (2 * torch.rand(2, 500, 3, generator=g) - 1)               # inside the grid, at its faces and beyond
+    w = torch.randn(2, 3, 500, generator=g)
+    results = []
+    for device in ("cpu", "mps"):
+        v, p = (x.detach().to(device).requires_grad_() for x in (V, pts))
+        out = sample3d(v, p)
+        (out * w.to(device)).sum().backward()
+        results.append((out.detach().cpu(), v.grad.cpu(), p.grad.cpu()))
+    assert (results[0][0] == 0).any() and (results[0][0] != 0).any()       # some points fall outside, some inside
+    for want, got in zip(*results):                                        # values, their gradients for V and the points
+        assert torch.allclose(got, want, atol=1e-4)
+
+
+def test_vol3d_trains_writes_poses_and_reports(tmp_path):
     cfg = small_vol(tmp_path, "vol3d_distill_128", steps=2, checkpoint_every=2, log_every=2)
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(cfg.to_dict()))
