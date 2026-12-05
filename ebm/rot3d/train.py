@@ -1,15 +1,16 @@
-"""Train the latent model or its baseline: optimize, checkpoint, resume, evaluate once at the end.
+"""Train any model of the family (latent, vol, sim3, flat): optimize, checkpoint, resume, evaluate once at the end.
 
 Batches are a function of (seed, step), so a run resumes from last.pt with the step, the weights,
 the averaged weights and the optimizer state. Nothing is selected: the final model is the model,
 and with `ema` that is the average of the weights. The run folder is the one of ebm/results/runs.py:
 
-    eval_val.csv     one record per tilt and direction, for objects seen in training and held out
-                     (and for the raw weights on held-out objects, if the weights are averaged)
+    eval_val.csv     one record per tilt and direction (Sim(3) runs: per operator and value), for objects
+                     seen in training and held out (and for the raw weights on held-out objects, if the
+                     weights are averaged)
     metrics.jsonl    the losses every `log_every` steps and, with `eval_every`, the summary of the test on
                      held-out objects along the way (val_*), to see whether a run has converged
     result.json      the same with the shares by class, the summaries, and where the descent ends
-    poses.html       the standard look at a latent run (poses.py), with poses_fragment.html and clips/
+    poses.html       the standard look at a latent or vol run (poses.py), with poses_fragment.html and clips/
 """
 from __future__ import annotations
 

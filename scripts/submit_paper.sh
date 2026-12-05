@@ -8,15 +8,16 @@
 #   bash scripts/submit_paper.sh 0 1 2 3 4    # other seeds
 #   RUNS_FILE=scripts/fashion_runs.sh bash scripts/submit_paper.sh    # another list of runs
 #   for f in paper fashion kmnist cifar; do RUNS_FILE=scripts/${f}_runs.sh bash scripts/submit_paper.sh; done
-#                                             # MNIST, FashionMNIST and KMNIST, each with its own report
+#                                             # MNIST, FashionMNIST, KMNIST and CIFAR-10, each with its own report
 #   AFTER=<jobid>[:<jobid>...] bash scripts/submit_paper.sh   # trainings wait for these jobs to succeed
 #   TIME=2-00:00:00 bash scripts/submit_paper.sh              # time limit of a training (a list may set it:
 #                                             # scripts/rot3d_long_runs.sh); held to what the partition allows
 #   EVAL_TIME=08:00:00 bash scripts/submit_paper.sh           # time limit of an evaluation (scripts/stl10_runs.sh sets it)
-# scripts/launch_all.sh does all of it from one command: data, a short check, the full runs.
+# Lists: scripts/{paper,fashion,kmnist,cifar,stl10,rot3d,rot3d_long,vol3d,sim3d}_runs.sh. scripts/launch_all.sh
+# no longer calls this script: it launches its own lists (scripts/paper_suite.py) as job arrays; see scripts/README.md.
 # Every run is kept in experiments/<group>/<name>/seed<k>/, its group set in its config: the dataset
-# (mnist, fashion, kmnist, cifar, rot3d) and the kind (models, baselines, reach, beyond), so a group
-# downloads on its own. A run still kept straight under experiments/ (from before groups) is moved
+# (mnist, fashion, kmnist, cifar, stl10, rot3d) and the kind (models, baselines, reach, beyond; for
+# rot3d also long, vol3d, sim3d), so a group downloads on its own. A run still kept straight under experiments/ (from before groups) is moved
 # into its group here, as soon as no job of the run or of the report is queued.
 # For every configuration and seed it first looks in experiments/ (ebm/existing.py, no torch):
 #   done     the run exists with exactly this config and trained to the end: not submitted again

@@ -1,8 +1,6 @@
-"""energen: energy-based models for probing generalization.
+"""energen: energy-based models that recognize images under rotation, zoom and shift.
 
-Minimal scaffolding for PHYS-240. The experiment modules (data, models,
-sampling, training, eval) will be added once the technical roadmap is defined.
-See project/README.md.
+The library behind the `energen` command (ebm/cli.py); ebm/README.md lists what each module holds.
 """
 
 __all__ = ["config", "utils"]

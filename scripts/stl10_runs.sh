@@ -17,9 +17,10 @@
 #
 # Time and memory, measured on the Mac only (2026-12-03): the annealed model with the residual network at
 # 96 pixels takes 18 GB at its batch of 128 (an L4 has 24) and 2.9 s a step there, so a training may need
-# more than the 8 hours of scripts/slurm_job.sh and its evaluation from four starts more than the 4 of
-# scripts/slurm_eval.sh. Both limits are raised here; a training that still runs out of time resumes from
-# its checkpoint when this is launched again. Should that run not fit the GPU, halve its batch and hard
+# more than 8 hours and its evaluation from four starts more than the 4 of scripts/slurm_eval.sh. Both
+# limits are set here: a day for a training (scripts/slurm_job.sh alone asks for 2 days since 2026-12-05)
+# and 8 hours for an evaluation; a training that still runs out of time resumes from its checkpoint when
+# this is launched again. Should that run not fit the GPU, halve its batch and hard
 # (annealed.batch: 64, annealed.hard: 16) in the two configs *_resnet96_stl10 of the annealed model and in
 # their two baselines, which read the same batch.
 TIME="${TIME:-1-00:00:00}"            # of a training

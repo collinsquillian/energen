@@ -14,6 +14,9 @@ when they would pass the size a batch may have. The run folder:
 With `vlm.views` only that many views are asked, drawn at random over all views of the test; the
 records then hold those. A view whose request failed has no line in answers.jsonl and is asked again by the next start. An
 answer the model did not give (cut off, declined) is kept and counts as wrong.
+
+With zoom or shift spans in the `rot3d` section (the *_sim3d_* configs) the views and records are those of the
+Sim(3) test instead (sim3.sim3_test_views: one record per operator and value, not per tilt and direction).
 """
 from __future__ import annotations
 

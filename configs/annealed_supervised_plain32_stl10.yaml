@@ -5,7 +5,7 @@
 #   network   the annealed model's own network: three halving convolutions, then dense layers
 # What follows describes the CIFAR-10 config, which describes its MNIST config.
 # The annealed model on MNIST under rotation, zoom and shift, supervised: the label and
-# the pose of every training view are given. Report, Section 3.4.
+# the pose of every training view are given. Report, Section 3.2.
 # Its counterpart without the pose is configs/annealed_less_supervised.yaml.
 family: annealed
 name: annealed_supervised_plain32_stl10

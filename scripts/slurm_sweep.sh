@@ -4,7 +4,7 @@
 # the login node (uv sync run, the datasets downloaded, as for scripts/submit_paper.sh):
 #   PLAN=1 bash scripts/slurm_sweep.sh        # print every run of the sweep, submit nothing
 #   bash scripts/slurm_sweep.sh               # submit: one array job (a task per run), then a report per set
-#   bash scripts/slurm_sweep.sh --3d          # the sweep on objects under 3D rotation instead (as launch_all.sh --3d)
+#   bash scripts/slurm_sweep.sh --3d          # the sweep on objects under 3D rotation instead
 #   SETS="mnist cifar" SEEDS="0 1 2" bash scripts/slurm_sweep.sh     # some sets, more seeds
 #   MAX=8 bash scripts/slurm_sweep.sh         # at most 8 tasks of the array at a time
 # Which weights and which values is the list SWEEP below ("<config>|<field>|<values>"); a config

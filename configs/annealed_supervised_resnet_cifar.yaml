@@ -1,7 +1,8 @@
-# CIFAR-10 with ResNet-18 backbone (`annealed.net: resnet`): configs/annealed_supervised_cifar.yaml with net=resnet.
+# configs/annealed_supervised_cifar.yaml with the residual network (`annealed.net: resnet`, a ResNet-18) instead of the plain one; nothing else
+# differs. Launched only by scripts/launch_all.sh (scripts/paper_suite.py, CIFAR_TRAINS). What follows describes that config.
 # CIFAR-10: configs/annealed_supervised.yaml with only dataset and name changed.
 # The annealed model on MNIST under rotation, zoom and shift, supervised: the label and
-# the pose of every training view are given. Report, Section 3.4.
+# the pose of every training view are given. Report, Section 3.2.
 # Its counterpart without the pose is configs/annealed_less_supervised.yaml.
 family: annealed
 name: annealed_supervised_resnet_cifar
@@ -47,8 +48,8 @@ annealed:
   levels: 10                  # noise widths, in units, falling geometrically
   wide: 1.0                   #   from one unit (90 degrees of turn)
   narrow: 0.022222222222222223    # to 2 degrees
-  scale: 2
-  net: resnet                    # network width: 64, 128, 256 channels, 512 hidden units
+  scale: 2                    # network width: with net resnet 32, 64, 128, 256 channels, 512 hidden units
+  net: resnet                 # plain | resnet: a ResNet-18 before the dense layers (ebm/annealed/energy.py)
 
   classify: 1.0               # weight of the class cross-entropy; the slope loss has weight 1
   labels: inside              # all | inside: the noised un-warps the class loss scores; inside = only those within the spans

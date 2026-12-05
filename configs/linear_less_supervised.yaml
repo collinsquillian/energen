@@ -2,7 +2,7 @@
 # state and no change between views. The model infers the change of every pair itself and
 # is given one number, the typical size of a change. Labels enter after training only:
 # 1,000 upright training images with their labels are what test views are compared with.
-# Report, Section 3.3. Everything not marked "differs" is as in configs/linear_supervised.yaml.
+# Report, Section 3.1. Everything not marked "differs" is as in configs/linear_supervised.yaml.
 family: linear
 name: linear_less_supervised
 seed: 0

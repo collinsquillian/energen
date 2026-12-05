@@ -1,4 +1,4 @@
-"""The linear latent model: recognition as energy minimization over a transformation (report, Sections 3.1 to 3.3).
+"""The linear latent model: recognition as energy minimization over a transformation (report, Section 3.1).
 
     nets        encoder f and decoder g
     action      the linear latent action rho(t): a fixed block rotation

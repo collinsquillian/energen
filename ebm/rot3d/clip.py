@@ -11,7 +11,9 @@ Two readings of a class from its picture features:
                                 held small is chosen on a fifth of the training objects left out of a first fit.
 
 The run folder holds what a vlm run holds: answers.jsonl (one line per view of the test), eval_val.csv,
-result.json. Everything is computed in a few minutes, so a second start computes it again.
+result.json. Everything is computed in a few minutes, so a second start computes it again. With zoom or
+shift spans in the `rot3d` section (the clip_*_sim3d_* configs) the test is the Sim(3) one of sim3.py, and the
+probe's views are drawn within those spans too.
 """
 from __future__ import annotations
 

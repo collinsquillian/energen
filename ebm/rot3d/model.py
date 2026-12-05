@@ -1,4 +1,8 @@
-"""The latent model and the feed-forward baseline built on the same encoder."""
+"""The latent model and the feed-forward baseline built on the same encoder.
+
+`build` returns any model of `rot3d.model`: latent and flat from here, vol from vol.py, sim3 from sim3.py.
+The descent below (slope, descend, descents, lowest) serves the latent and the vol model; sim3 has its own.
+"""
 from __future__ import annotations
 
 import math

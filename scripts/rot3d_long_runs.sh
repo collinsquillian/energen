@@ -11,11 +11,11 @@ RUNS=(rot3d_latent_128_long rot3d_latent_rank_128_long                    # the 
 # evaluated at the end of training, as every rot3d run
 EVALS=()
 
-# The time limit of a training job (scripts/slurm_job.sh alone has 8 hours). On an L4 a step of the latent
+# The time limit of a training job (scripts/slurm_job.sh alone asks for 2 days). On an L4 a step of the latent
 # model at this size takes about a third of a second and the ranking nearly doubles it: about a day without
 # and a day and a half with it. submit_paper.sh holds the limit to what the partition allows; a training that
 # runs out of time resumes from its last checkpoint when the list is launched again.
-#   TIME=1-00:00:00 bash scripts/launch_all.sh --3d     # another limit
+#   TIME=1-00:00:00 RUNS_FILE=scripts/rot3d_long_runs.sh bash scripts/submit_paper.sh     # another limit
 TIME="${TIME:-3-00:00:00}"
 
 # steps of a run in the short check (scripts/slurm_test.sh, 10 min max)

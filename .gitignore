@@ -3,13 +3,11 @@
 /data/
 results/figures/*.pdf
 results/tables/*.tex
-/results/*/summary.*
 /results/*/figures/
 
 # latex build
 writing/*/build/
 writing/**/*.pdf
-_to_delete/
 *.aux
 *.log
 *.out
@@ -26,6 +24,9 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Claude Code: local agent definitions and settings
+/.claude/
 
 # measurements of the saved runs for the interim report (writing/interim/measure.py), large and rebuilt from experiments/
 /results/interim/

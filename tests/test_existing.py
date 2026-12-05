@@ -1,6 +1,7 @@
-"""ebm/existing.py: what submit_paper.sh finds under experiments/ before it submits."""
+"""ebm/existing.py: what submit_paper.sh finds under experiments/ before it submits; ebm/status.py, which reports it."""
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -102,6 +103,34 @@ def test_command_line_loads_no_torch(tmp_path):
             "main(['eval', " + repr(str(path)) + ", '0', '--', '--starts', '4']); assert 'torch' not in sys.modules")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
     assert out == ["new", "missing"]
+
+
+def test_status_counts_the_manifest_and_reads_the_logs_without_loading_torch(tmp_path):
+    """`energen status` on a login node: done, running, not started and stopped tasks, and the time left."""
+    path = config(tmp_path, "annealed_supervised")
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs" / path.name).write_text(path.read_text())
+    make_run(path, 0)
+    for seed in (1, 3):
+        make_run(path, seed, finished=False)
+    out_dir, manifests = tmp_path / "experiments", tmp_path / "manifests"
+    manifests.mkdir()
+    (manifests / "train.tsv").write_text("".join(f"train\tconfigs/{path.name}\t{s}\n" for s in range(4)))
+    (manifests / "eval_and_clip.tsv").write_text("eval\tannealed_supervised\t--starts 4 --pick sum\n")
+    (out_dir / "slurm-7_1.out").write_text(
+        "node=n1 gpu=NVIDIA L4\ntask=1 kind=train target=configs/annealed_supervised.yaml arg=1 restart=0/3\n"
+        "10:01:00 step    400  slope 1.0000  30s  (0.10 s per step)  left 14h 22m\n")
+    queue = [{"id": "7_1", "state": "R", "time": "1:00", "name": "energen-train", "reason": "n1"}]
+    code = ("import sys; from pathlib import Path; from ebm import status; "
+            f"status._query_squeue = lambda user=None: {queue!r}; "
+            f"print(status.show_status(Path({str(tmp_path)!r}), Path({str(out_dir)!r}), Path({str(manifests)!r}))); "
+            "assert 'torch' not in sys.modules")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert re.search(r"Trainings\s*:\s*4 total \|\s*1 done \|\s*1 running \|\s*1 not started \|\s*1 stopped", out), out
+    assert "annealed_supervised [s3]" in out.split("Stopped early")[1].splitlines()[0]
+    assert re.search(r"Eval & CLIP\s*:\s*1 total \|\s*0 done \|\s*0 running \|\s*1 not started", out), out
+    assert re.search(r"7_1\s+1:00\s+L4\s+step 400\s+14h 22m", out), out
+    assert "annealed_supervised [s1]" in out and "restart=" not in out, out      # the label ends before restart=
 
 
 def test_the_suite_keeps_what_exists_and_moves_a_run_with_another_config_aside(tmp_path, monkeypatch):

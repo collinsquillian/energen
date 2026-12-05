@@ -1,4 +1,5 @@
-"""What of a run already exists under experiments/: for scripts/submit_paper.sh, on a login node.
+"""What of a run already exists under experiments/: for the launch scripts on a login node (submit_paper.sh,
+paper_suite.py, slurm_job.sh, slurm_array_task.sh) and for `energen status`.
 
 Reads only config files and run folders (yaml and the standard library; torch is never loaded).
 

@@ -1,7 +1,14 @@
 #!/bin/bash
 # Train one seed of one config on a single GPU node, with automatic checkpoint continuation
-# if the job approaches Slurm's partition walltime limit (e.g. 48h).
-#   sbatch scripts/slurm_job.sh configs/sim3d_vol_extrap_128_long.yaml 2
+# if the job approaches Slurm's partition walltime limit (e.g. 48h). From inside energen/, after
+# `uv sync` (it runs .venv/bin/energen directly) and with the dataset downloaded:
+#   sbatch scripts/slurm_job.sh configs/annealed_supervised.yaml 1          # seed 1; without a seed, seed 0
+#   sbatch --time=3-00:00:00 scripts/slurm_job.sh configs/sim3d_vol_extrap_128_long.yaml 2
+# Submitted by scripts/submit_paper.sh and scripts/submit.sh, by scripts/arm_continuations.sh, and as a
+# continuation by scripts/slurm_array_task.sh and by itself. A finished run exits at once; a stopped one
+# resumes from its last checkpoint. Five minutes before its limit (USR1) it stops the training and requeues
+# itself (scontrol), or else submits a continuation job; MAX_RESTARTS (3) counts only the latter
+# (ENERGEN_RESTART is raised for a submitted continuation, not for a requeue).
 #SBATCH --job-name=energen
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1

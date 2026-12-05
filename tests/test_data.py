@@ -9,8 +9,7 @@ import torch
 
 from conftest import devices, rotation_set, sampler, synthetic
 from ebm.config import Config, DataConfig, StateSpec
-from ebm.data import (EXTRAP, INTERP, SEEN, BaseImages, PairSampler, Probe, Rotation, StateSet,
-                      build_data, disc_mask, load_images, render)
+from ebm.data import EXTRAP, INTERP, SEEN, Rotation, StateSet, build_data, disc_mask, load_images, render
 from ebm.data.sources import stratified_sample
 from ebm.utils import generator
 

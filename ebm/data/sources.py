@@ -1,4 +1,6 @@
-"""Base images: download, load into memory, pad, split into train / val / test.
+"""Base images: load into memory, reduce or pad to the canvas, split into train / val / test.
+
+Downloading is ebm/fetch.py's (`energen data`); a missing dataset raises and names that command.
 
 Grey datasets (MNIST, FashionMNIST, KMNIST: 28x28, padded to the canvas) and colour ones
 (CIFAR-10: 32x32x3; STL-10: 96x96x3) are held alike, as uint8 [N, C, S, S]; `image_channels` says which C.
@@ -19,7 +21,6 @@ import torch.nn.functional as F
 from torchvision import datasets
 
 from ..config import DataConfig
-from ..fetch import fetch
 from ..utils import generator
 
 SOURCES = {"mnist": datasets.MNIST, "fashion_mnist": datasets.FashionMNIST, "kmnist": datasets.KMNIST,
@@ -42,11 +43,6 @@ class BaseImages:
 
     def __len__(self) -> int:
         return self.x.shape[0]
-
-
-def download(name: str, root: str) -> None:
-    """Fetch both official splits. Run once, on a machine with internet."""
-    fetch(name, root)
 
 
 def stratified_sample(y: torch.Tensor, n: int, g: torch.Generator) -> torch.Tensor:

@@ -1,6 +1,6 @@
 # CIFAR-10: configs/annealed_supervised.yaml with only dataset and name changed.
 # The annealed model on MNIST under rotation, zoom and shift, supervised: the label and
-# the pose of every training view are given. Report, Section 3.4.
+# the pose of every training view are given. Report, Section 3.2.
 # Its counterpart without the pose is configs/annealed_less_supervised.yaml.
 family: annealed
 name: annealed_supervised_cifar

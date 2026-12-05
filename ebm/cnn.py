@@ -10,7 +10,7 @@ compared with, taken from that model's sections of the config (`cnn.views`):
               budget of section annealed (steps, batch, lr, lr_ramp, decay); the final
               model is scored under every test condition of ebm/annealed/eval.py, on the
               same images at the same poses. Records as the annealed model's, with
-              first_look, close and left empty and pick "direct".
+              first_look, close, left_deg and left empty and pick "direct".
     linear    the linear model's encoder (model.channels, model.latent) and one layer to the
               classes; both views of every training pair of the linear model; the budget of
               section train; best.pt picked on in-range validation accuracy, as the

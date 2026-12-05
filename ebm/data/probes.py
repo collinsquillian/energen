@@ -20,7 +20,7 @@ from .transforms import Renderer
 
 @dataclass
 class ViewBatch:
-    x: torch.Tensor                   # [B, 1, S, S] in [0, 1]
+    x: torch.Tensor                   # [B, C, S, S] in [0, 1]; C: 1 grey, 3 colour
     phi: torch.Tensor                 # [B, n] state; 0 = upright
     y: torch.Tensor                   # [B] label
     idx: torch.Tensor                 # [B] index into the base images

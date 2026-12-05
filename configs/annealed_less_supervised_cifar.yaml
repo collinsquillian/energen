@@ -2,7 +2,7 @@
 # The annealed model on MNIST under rotation, zoom and shift, less supervised: the label of
 # every training view is given, its pose is not. Noise is added to the view as it comes, and
 # the training views keep near upright, so the descent learns to return a view to its usual
-# pose. Report, Section 3.5. Two lines differ from configs/annealed_supervised.yaml.
+# pose. Report, Section 3.2. Two lines differ from configs/annealed_supervised.yaml.
 family: annealed
 name: annealed_less_supervised_cifar
 seed: 0

@@ -1,4 +1,4 @@
-"""STL-10 at several resolutions: larger images, the residual network, and the six runs of scripts/stl10_runs.sh."""
+"""STL-10 at several resolutions: larger images, the residual network, and the 33 runs of scripts/stl10_runs.sh."""
 from __future__ import annotations
 
 import io
@@ -14,7 +14,7 @@ import torch.nn.functional as F
 import test_annealed
 import test_cnn
 import test_training
-from ebm import annealed, cnn, fetch
+from ebm import annealed, fetch
 from ebm.config import Config, resumable, same_run
 from ebm.data import load_images, sources
 from test_data import listed

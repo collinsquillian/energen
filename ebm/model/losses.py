@@ -1,4 +1,4 @@
-"""The four training losses on a pair of views (Table 1 of the report).
+"""The four training losses on a pair of views (report, Section 3.1).
 
 Squared errors are summed over the elements of an image or embedding and
 averaged over the batch, so each loss is the report's squared norm.

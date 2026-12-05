@@ -47,7 +47,7 @@ annealed:                     # as configs/annealed_supervised.yaml; only the fi
       test: [-6.0, -4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5, 6.0]
   spread: 0                   # degrees; 0 = training poses evenly over the spans
   net: resnet                # STL-10: plain | resnet
-  scale: 2                    # network width: 64, 128, 256 channels, 512 hidden units
+  scale: 2                    # network width: with net resnet 32, 64, 128, 256 channels, 512 hidden units
   steps: 12000                # STL-10: 340 passes over the 4,500 training images
   batch: 128                  # STL-10: the residual network at 96 pixels needs 18 GB of the 24 at this batch
   lr: 1.0e-3                  # Adam

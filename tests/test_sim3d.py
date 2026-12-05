@@ -11,13 +11,12 @@ import yaml
 
 from ebm import existing, utils
 from ebm.annealed.energy import any_class
-from ebm.config import Config, Rot3dConfig, resumable, same_run
+from ebm.config import Config, resumable, same_run
 from ebm.results import find_runs, report
 from ebm.rot3d.losses import total, training_losses
 from ebm.rot3d.model import Flat, build, levels
 from ebm.rot3d.sim3 import (
     Sim3VolumetricLatent,
-    descents_sim3,
     sim3_compose,
     sim3_inv,
     slope_sim3,
@@ -160,7 +159,7 @@ def test_zero_resumable_regression_across_all_existing_configs():
 
 
 @pytest.mark.parametrize("model_kind", ["sim3", "flat"])
-def test_sim3_trains_resumes_and_reports(tmp_path, model_kind):
+def test_sim3_trains_and_reports(tmp_path, model_kind):
     cfg = small_sim3(tmp_path, model=model_kind)
     path = tmp_path / f"config_{model_kind}.yaml"
     path.write_text(yaml.safe_dump(cfg.to_dict()))
@@ -187,6 +186,44 @@ def test_sim3d_configs_and_run_script_match():
         cfg = Config.from_yaml(ROOT / f"configs/{n}.yaml")
         assert cfg.rot3d.canvas == 128 and cfg.rot3d.base_scale == pytest.approx(0.65)
         assert cfg.rot3d.model in ("sim3", "flat")
+    # every variant of the model differs from sim3d_vol_extrap_128 in what its name says, and in nothing else
+    base = yaml.safe_load((ROOT / "configs/sim3d_vol_extrap_128.yaml").read_text())
+    for suffix, fields in (("extrap_128_long", {"steps", "eval_every"}), ("fullpose_128", {"pose_zoom", "pose_shift"}),
+                           ("nce_only_128", {"rank"}), ("nodistill_128", {"pair_usual", "distill"}), ("wide_128", {"vol_channels"})):
+        other = yaml.safe_load((ROOT / f"configs/sim3d_vol_{suffix}.yaml").read_text())
+        keys = set(base["rot3d"]) | set(other["rot3d"])
+        assert {k for k in keys if base["rot3d"].get(k) != other["rot3d"].get(k)} == fields, suffix
+        assert {k: v for k, v in other.items() if k not in ("rot3d", "name")} == {k: v for k, v in base.items() if k not in ("rot3d", "name")}
+
+
+@pytest.mark.parametrize("name", [p.stem for p in sorted((ROOT / "configs").glob("sim3d_*.yaml"))])
+def test_a_step_of_every_sim3d_config(tmp_path, name):
+    cfg = Config.from_yaml(ROOT / f"configs/{name}.yaml")
+    cfg.data.root, cfg.out_dir, cfg.device = str(tmp_path / "data"), str(tmp_path / "experiments"), "cpu"
+    a = cfg.rot3d
+    a.canvas, a.points, a.decode, a.scale, a.vol_channels = 64, 512, 16, 1, 8      # the same two halvings, on a smaller picture
+    a.invariant, a.vectors, a.matrices = 4, 4, 2
+    a.batch, a.levels, a.descend_from = 8, 3, min(a.descend_from, 1)
+    clouds(tmp_path / "data")
+    shapes = Shapes.load(cfg, "cpu")
+    model, sigma = build(4, a), levels(a, "cpu")
+    out = training_losses(model, shapes, a, sigma, 0, 0)
+    if a.model == "sim3":
+        wanted = {"slope", "classify"} | ({"auto", "trans", "pred"} if a.pairs else set())
+        wanted |= ({"distill"} if a.distill else set()) | ({"nce"} if a.nce else set())
+        wanted |= {"rank", "rank_share"} if a.rank else set()
+        params = (model.lift.weight, model.pose_head[0].weight, model.cls_head[0].weight)
+    else:
+        wanted = {"classify"} | ({"regress"} if a.regress else set())
+        wanted |= ({"contrast"} | ({"distill"} if a.distill else set())) if a.contrast else set()
+        params = tuple(model.features.parameters())
+    assert set(out) == wanted
+    loss = total(out, a)
+    loss.backward()
+    assert torch.isfinite(loss) and all(p.grad is not None for p in params)
+    again = training_losses(model, shapes, a, sigma, 0, 0)                  # a batch is a function of seed and step
+    assert torch.allclose(again["classify"], out["classify"], atol=1e-5)
+    assert not torch.allclose(training_losses(model, shapes, a, sigma, 0, 1)["classify"], out["classify"])
 
 
 def test_sim3d_clip_and_6d_flat_pose_head(tmp_path):
@@ -205,4 +242,29 @@ def test_sim3d_clip_and_6d_flat_pose_head(tmp_path):
     out = run_clip(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), Encoders())
     written = report(find_runs(tmp_path / "experiments", [cfg.name]), "val", tmp_path / "results_clip")
     assert "Joint OOD" in written[0].read_text()
+
+
+def test_the_asked_model_sees_the_sim3d_test(tmp_path):
+    from ebm.rot3d.eval import test_objects
+    from ebm.rot3d.sim3 import sim3_test_views
+    from ebm.rot3d.vlm import ask
+    from test_rot3d import Service
+
+    cfg = Config.from_yaml(ROOT / "configs/vlm_haiku_sim3d_128.yaml")
+    cfg.data.root, cfg.out_dir, cfg.device = str(tmp_path / "data"), str(tmp_path / "experiments"), "cpu"
+    cfg.rot3d.points, cfg.rot3d.canvas, cfg.rot3d.eval_objects, cfg.vlm.batch, cfg.vlm.poll = 512, 32, 6, 100, 0.0
+    clouds(tmp_path / "data")
+    service = Service()
+    run = ask(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), service)
+    shapes = Shapes.load(cfg, "cpu")
+    _, objects = test_objects(shapes, cfg.rot3d)
+    conditions = [(op, value, inside) for op, value, inside, *_ in sim3_test_views(shapes, objects, cfg.rot3d)]
+    assert len(conditions) == 13 + 9 + 9 + 4 and sum(c[2] for c in conditions) == 3 + 5 + 5    # tilt, zoom, shift, joint
+    assert sum(len(b) for b in service.sent.values()) == len(conditions) * 6
+    records = run.eval("val")                                               # one per operator and value, with its side
+    assert list(zip(records.op, records.value, records.inside)) == conditions
+    share = (shapes.y[objects] == 0).float().mean().item()                  # the stand-in names the first class
+    assert records.accuracy.tolist() == pytest.approx([share] * len(conditions))
+    summary = json.loads((run.path / "result.json").read_text())["unseen"]["summary"]
+    assert summary["joint_ood"] == pytest.approx(share) and "zoom_out" in summary
 

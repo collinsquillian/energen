@@ -4,7 +4,7 @@ Held-out objects, views beyond the label limit, the descent of the run's test (o
 level unless the config says otherwise: `starts`, `descend_from`; of several ends the one of lowest energy). For every view: which direction
 of the object ends up where the top of a usual view points (in the object's own frame: y is its
 top, z its front), and whether the class is read right there. A sample of the descents is kept
-step by step, to draw their paths. Written at the end of every latent run into its folder:
+step by step, to draw their paths. Written at the end of every latent and vol run into its folder:
 
     poses.html           the page, to open in a browser
     poses_fragment.html  the same without the outer tags, to publish (with the clips as its files)

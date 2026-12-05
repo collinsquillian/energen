@@ -1,8 +1,15 @@
 """Joint 3D Rotation, Zoom, and 2D Viewport Translation (`Sim(3)`) Volumetric Latent Warp (`rot3d.model: sim3`).
 
-Lifts a 2D view into an 8x8x8 3D voxel feature grid normalized per-voxel via GroupNorm (no origin
-ball_mask or global spatial RMS), warps it under exact Sim(3) trilinear resampling, and scores
-decoupled (R, u_z, u_t) hypotheses in a single-pass C12 heading-invariant cylindrical head.
+Lifts a 2D view into an 8x8x8 3D voxel feature grid that ends in a GroupNorm (statistics per group
+of channels over the whole grid; no origin ball_mask and no division by one global RMS, unlike vol.py),
+warps it under exact Sim(3) trilinear resampling, and scores decoupled (R, u_z, u_t) hypotheses in a
+single-pass C12 heading-invariant cylindrical head.
+
+A sibling of vol.py, not its successor: vol.py is left as it was so that its runs stay valid. Everything
+of the Sim(3) runs lives here: the model, its 6-DOF descent (rotation from the fixed starts of model.py,
+zoom and shift from 0), its losses, and its test (sweeps of tilt, zoom and shift, one at a time, and joint
+out-of-span views), which the flat baseline with zoom or shift spans and the vlm and clip runs of the
+sim3d configs share. A Sim(3) run writes no poses.html.
 """
 from __future__ import annotations
 
@@ -144,8 +151,8 @@ class Sim3VolumetricLatent(nn.Module):
         self.enc2d = nn.Sequential(*layers)
 
         self.lift = nn.Conv2d(last, vol_channels * grid_size, 1)
-        # End with GroupNorm so per-voxel channel norms stay O(1) independent of zoom footprint
-        # (no origin ball_mask and no global spatial RMS division).
+        # End with GroupNorm instead of vol.py's ball_mask and global RMS division. Its statistics are taken per
+        # group of channels over the whole grid, so they still depend on how much of the grid the object fills.
         self.enc3d = nn.Sequential(
             _Sim3Block3d(vol_channels, 2 * vol_channels),
             _Sim3Block3d(vol_channels, 2 * vol_channels),
@@ -644,8 +651,8 @@ def sim3_test_views(shapes: Shapes, objects: torch.Tensor, a: Rot3dConfig, seed:
         inside = (1.0 / in_zoom - 1e-3) <= zf <= (in_zoom + 1e-3)
         yield "zoom", float(zf), inside, T, heading, zeta, shift
 
-    # 3. Shift sweep (tilt and zoom drawn inside labelled spans; sweep along x with small random y in-span or 1D x-shift)
-    # Matching Fig. 3 of interim.tex: sweep signed 1D shift_x while drawing tilt and zoom in-span (shift_y = 0)
+    # 3. Shift sweep: a signed shift along x with shift_y = 0, tilt and zoom drawn inside the labelled spans
+    # (the annealed model's test, ebm/annealed/eval.py, also sets x but draws y within its span)
     for sx in SIM3_SHIFTS:
         heading, T, zeta, _ = draw_sim3_pose(N, g, in_tilt_rad, in_zoom, 0.0, device)
         shift = torch.zeros(N, 2, device=device)

@@ -23,7 +23,7 @@ SERIES = {"grid": "#2a78d6", "descent": "#eb6834",          # validated as a pai
           "direct": INK_2}                                   # the plain CNN baseline: a reference, in ink
 LABEL = {"grid": "grid readout", "descent": "descent", "direct": "plain CNN"}
 LINE = {"grid": 3.0, "descent": 1.3, "direct": 1.3}          # where they coincide, descent is drawn inside the grid readout
-WIDTH = 5.5                                                  # text width of the report, inches
+WIDTH = 5.5                                                  # width of a figure, inches; the report scales it to \linewidth
 
 STYLE = {
     "font.family": "sans-serif", "font.size": 8, "axes.titlesize": 8, "axes.labelsize": 8,

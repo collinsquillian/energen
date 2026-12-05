@@ -4,12 +4,16 @@
     uv run energen train  --config configs/linear_supervised.yaml    train, validate, checkpoint
     uv run energen eval   --run linear_supervised                    final numbers on the test split
     uv run energen report --runs linear_supervised                   figures and tables
+    uv run energen vlm    --config configs/vlm_haiku_rot3d_128.yaml  a vision-language model on the 3D test
+    uv run energen clip   --config configs/clip_b32_rot3d_128.yaml   CLIP on the 3D test
+    uv run energen status                                            cluster login node: queue, progress, time left
 
 A config's `family` picks the model: `linear` (configs/linear_*.yaml),
 `annealed` (configs/annealed_*.yaml) or `cnn`, the plain CNN baseline of either
 (configs/cnn_*.yaml). `train`, `eval` and `report` work for all three.
-`rot3d` (configs/rot3d_*.yaml) is objects under 3D rotation: `data`, `train` and `report`;
-a run is evaluated at the end of its training.
+`rot3d` (configs/{rot3d,vol3d,sim3d}_*.yaml) is objects under 3D rotation: `data`,
+`train` and `report`; a run is evaluated at the end of its training. `vlm` and `clip` read
+pretrained models (clip at most fits a linear layer on their features); their records are those of a trained run, so `report` lists them beside the rot3d runs.
 """
 from __future__ import annotations
 
@@ -265,7 +269,8 @@ def main(argv: list[str] | None = None) -> None:
     e = sub.add_parser("eval", help="evaluate a run's selected checkpoint on a held-out probe")
     e.add_argument("--run", required=True, help="run name; every seed under it is evaluated")
     e.add_argument("--split", default="test", choices=["test", "val", "train"])
-    e.add_argument("--checkpoint", default="best", choices=["best", "last"])
+    e.add_argument("--checkpoint", default="best", choices=["best", "last"],
+                   help="linear model and CNN on its views; the annealed model and its CNNs always use last.pt")
     e.add_argument("--full", action="store_true", help="use every image of the split, not the config's eval_images")
     e.add_argument("--images", type=int, help="images per probe or condition instead of the config's, for a quick check")
     e.add_argument("--references", choices=["prototypes", "exemplars"],
