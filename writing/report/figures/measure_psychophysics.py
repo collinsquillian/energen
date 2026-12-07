@@ -367,7 +367,7 @@ def measure_shepard(dev: torch.device) -> dict[str, np.ndarray]:
 
 
 def main() -> None:
-    dev = torch.device("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
+    dev = torch.device("cpu")   # the numbers of the report were measured on the CPU; MPS moves the 2D arrival steps by up to 0.4
     print(f"Running 3-seed psychophysics rebuild on {dev}...", flush=True)
     path = ENERGEN / "results/psychophysics/rebuilt_chronometry_shepard.npz"
     shepard_only = "--shepard-only" in sys.argv and path.exists()

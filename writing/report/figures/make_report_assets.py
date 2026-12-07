@@ -1152,8 +1152,16 @@ def make_fig_boundary_stl10() -> None:
 # ---------------------------------------------------------------------------
 # Helper to gather 3D Sim(3) runs (both finished eval_val.csv & ckpt metrics)
 # ---------------------------------------------------------------------------
+VLM_ROOT = Path("experiments/rot3d/sim3d")   # the Claude runs: sent from the Mac, never in a cluster download
+
+
+def sim3d_dir(run_name: str) -> Path:
+    """Folder of a 3D Sim(3) run: the cluster's download, or for the Claude runs their own folder on the Mac."""
+    return (VLM_ROOT if run_name.startswith("vlm_") else ROOT / "sim3d") / run_name
+
+
 def load_sim3d_sweeps(run_name: str, col: str = "accuracy") -> pd.DataFrame:
-    rs = sorted((ROOT / "sim3d" / run_name).glob("seed*"))
+    rs = sorted(sim3d_dir(run_name).glob("seed*"))
     frames = []
     for p in rs:
         r = Run(p)
@@ -1172,7 +1180,7 @@ def load_sim3d_sweeps(run_name: str, col: str = "accuracy") -> pd.DataFrame:
 
 
 def summarize_sim3d_config(run_name: str, final_only: bool = False) -> dict:
-    rs = sorted((ROOT / "sim3d" / run_name).glob("seed*"))
+    rs = sorted(sim3d_dir(run_name).glob("seed*"))
     rows = []
     for p in rs:
         r = Run(p)
@@ -1289,7 +1297,7 @@ def make_fig_sim3d_and_tax() -> None:
             ("sim3d_cnn_pairs_128", "CNN pairs", "#d95f02"),
             ("sim3d_cnn_every_pose_128", "CNN oracle", ORACLE_COL),
             ("sim3d_vol_nodistill_128", "EBM no-distill", MODEL_LESS),
-            ("sim3d_vol_extrap_128_long", "EBM extrap (42k)", MODEL),
+            ("sim3d_vol_extrap_128_long", "EBM extrap (72k)", MODEL),
         ]
         ops = [("tilt", "Tilt"), ("zoom", "Zoom"), ("shift", "Shift"), ("joint", "Joint\nOOD")]
         x = np.arange(len(ops))
@@ -1903,7 +1911,8 @@ Volumetric 3D (\S\ref{sec:joint}) & Voxel grid $V \in \mathbb{R}^{C\times 8^3}$ 
         ("Claude Opus 5.5 (0-shot)", "VLM", "vlm_opus_sim3d_128", True),
         ("Claude Opus 5.5 (30 ex.)", "VLM", "vlm_opus_sim3d_128_examples", True),
     ]
-    present_vlms = [row for row in vlm_candidates if (ROOT / "sim3d" / row[2] / "seed0" / "eval_val.csv").exists()]
+    present_vlms = [row for row in vlm_candidates if (sim3d_dir(row[2]) / "seed0" / "eval_val.csv").exists()]
+    assert len(present_vlms) == len(vlm_candidates), f"Claude runs missing under {VLM_ROOT}"
 
     left_rows = [
         ("CLIP ViT-B/32 (0-shot)", "151M", "clip_b32_sim3d_128", True, False),
@@ -1918,8 +1927,8 @@ Volumetric 3D (\S\ref{sec:joint}) & Voxel grid $V \in \mathbb{R}^{C\times 8^3}$ 
         ("CNN spans (+ distill)", "5.97M", "sim3d_cnn_spans_128", True, False),
         ("CNN fullpose", "5.97M", "sim3d_cnn_fullpose_128", True, False),
         ("midrule_ebm", "", "", True, False),
-        (r"Vol.\ EBM (extrap, 42k)$^{\S}$", "3.17M", "sim3d_vol_extrap_128_long", False, True),
-        (r"Vol.\ EBM (fullpose)$^{\ddagger}$", "3.17M", "sim3d_vol_fullpose_128", False, True),
+        (r"Vol.\ EBM (extrap, 72k)", "3.17M", "sim3d_vol_extrap_128_long", True, True),
+        (r"Vol.\ EBM (fullpose)", "3.17M", "sim3d_vol_fullpose_128", True, True),
     ]
 
     lines_left = [
@@ -1938,7 +1947,7 @@ Volumetric 3D (\S\ref{sec:joint}) & Voxel grid $V \in \mathbb{R}^{C\times 8^3}$ 
         single = st["n_seeds"] == 1
         c_in = fmt_single(st["in"][0], bold=is_bold) if single else fmt_ms(*st["in"], bold=is_bold)
         c_out = fmt_single(st["out"][0], bold=is_bold) if single else fmt_ms(*st["out"], bold=is_bold)
-        c_t = fmt_single(st["tilt"][0], bold=(is_bold and "42k" in label))
+        c_t = fmt_single(st["tilt"][0], bold=(is_bold and "72k" in label))
         c_z = f"{st['zoom'][0]:.1f}"
         c_s = f"{st['shift'][0]:.1f}"
         c_j = fmt_single(st["joint"][0]) if single else f"{st['joint'][0]:.1f}"
@@ -1947,11 +1956,11 @@ Volumetric 3D (\S\ref{sec:joint}) & Voxel grid $V \in \mathbb{R}^{C\times 8^3}$ 
 
     ebm_rows = [
         ("InfoNCE only (no rank)", "sim3d_vol_nce_only_128", True),
-        (r"No upright distill$^{\dagger}$", "sim3d_vol_nodistill_128", False),
-        (r"Extrap (24k)$^{\dagger}$", "sim3d_vol_extrap_128", False),
-        (r"Wide ($C{=}32$, 4.14M)$^{\ddagger}$", "sim3d_vol_wide_128", False),
-        (r"Extrap (42k long)$^{\S}$", "sim3d_vol_extrap_128_long", False),
-        (r"Fullpose$^{\ddagger}$", "sim3d_vol_fullpose_128", False),
+        ("No upright distill", "sim3d_vol_nodistill_128", True),
+        ("Extrap (24k)", "sim3d_vol_extrap_128", True),
+        (r"Wide ($C{=}32$, 4.14M)", "sim3d_vol_wide_128", True),
+        ("Extrap (72k long)", "sim3d_vol_extrap_128_long", True),
+        ("Fullpose", "sim3d_vol_fullpose_128", True),
     ]
     lines_rb = [
         r"\begin{tabular}{lcccccc}",

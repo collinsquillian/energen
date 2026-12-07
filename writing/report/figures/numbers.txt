@@ -1,0 +1,48 @@
+views rotated by 120°, descent ends within 10° of the lowest point of its energy: plain 3.3%, smoothed 92.9%; median end plain 40°, smoothed -118°; view drawn: plain 41°, smoothed -118°
+CNN, same views (cnn_annealed_views, eval_test.csv): 99.0 / 69.6 | 89.7 / 38.4 | 95.6 / 45.1 | 83.5 / 58.5
+CNN, every tested pose (cnn_annealed_views_every_pose, eval_test.csv): 96.8 / 96.6 | 86.5 / 86.0 | 92.8 / 91.5 | 79.3 / 78.7
+Annealed model, one descent (annealed_supervised, eval_test.csv): 97.4 / 95.1 | 86.3 / 83.4 | 92.4 / 88.5 | 79.3 / 73.0
+Annealed model, four starts (annealed_supervised, eval_test_starts4sum.csv): 96.6 / 96.3 | 86.8 / 85.3 | 93.4 / 91.7 | 79.3 / 78.0
+\quad pose withheld in training (annealed_less_supervised, eval_test_starts4sum.csv): 96.3 / 95.9 | 83.8 / 81.5 | 90.6 / 88.2 | 76.1 / 74.4
+linear_supervised (MNIST): inside 96.6, outside 66.6
+linear_less_supervised (MNIST): inside 91.0, outside 90.6
+cnn_linear_views (MNIST): inside 98.5, outside 53.3
+linear_supervised_fashion (Fashion-MNIST): inside 84.0, outside 55.0
+linear_less_supervised_fashion (Fashion-MNIST): inside 74.8, outside 70.3
+cnn_linear_views_fashion (Fashion-MNIST): inside 88.7, outside 20.8
+linear_supervised_kmnist (KMNIST): inside 68.9, outside 25.6
+linear_less_supervised_kmnist (KMNIST): inside 74.2, outside 72.0
+cnn_linear_views_kmnist (KMNIST): inside 92.2, outside 23.2
+linear_supervised_cifar (CIFAR-10): inside 32.7, outside 19.9
+linear_less_supervised_cifar (CIFAR-10): inside 22.8, outside 22.6
+cnn_linear_views_cifar (CIFAR-10): inside 61.5, outside 36.6
+annealed_supervised, rotation outside: no descent 47.5, one descent 94.5
+annealed_supervised, zoom outside: no descent 86.1, one descent 95.8
+annealed_supervised, shift outside: no descent 73.3, one descent 96.6
+\PLAININ = 92.2
+\PLAINOUT = 49.1
+\PLAINFOUND = 3.3
+\SMOOTHFOUND = 92.9
+\SMOOTHIN = 91.0
+\SMOOTHOUT = 90.6
+\GRIDOUT = 90.7
+\CNNIN = 98.5
+\CNNOUT = 53.3
+\SEARCHIN = 91.4
+\SEARCHOUT = 90.8
+\LINFASHION = 74.8
+\LINCIFAR = 22.8
+\ANNIN = 97.4
+\ANNOUT = 95.1
+\NODOUT = 58.7
+\VIEWSOUT = 69.6
+\WITHHELD = 0.3
+\POSECNN = 67.9
+\FOURMNIST = 96.3
+\EVERYMNIST = 96.6
+\FOURFASHION = 85.3
+\EVERYFASHION = 86.0
+\FOURKMNIST = 91.7
+\EVERYKMNIST = 91.5
+\FOURCIFAR = 78.0
+\EVERYCIFAR = 78.7

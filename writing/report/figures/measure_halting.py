@@ -3,8 +3,8 @@ results/psychophysics/halting_zoom_shift.npz. Run from energen/:
 
     uv run --no-sync python writing/report/figures/measure_halting.py
 
-The script that wrote results/psychophysics/measurements.npz (Fig. 11a,c-f) is lost; this one rebuilds its halting
-rule for panel b and extends the zoom sweep beyond 1.5x (the log mirror of 0.55x is 1.82x).
+The first measurements.npz (2026-12-05) also held halting steps; its script was found again on 2026-12-07 and its
+keys that the report still uses are rebuilt by measure_mental.py. This one rebuilds its halting rule for panel b and extends the zoom sweep beyond 1.5x (the log mirror of 0.55x is 1.82x).
 
 Descent: as ebm.annealed.inference.descend_once (10 levels x 3 steps, rate 1, one start), then on the narrowest
 level, up to CAP steps in all. A view halts at the first step t (0 = before any step) at which the any-class free
