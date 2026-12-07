@@ -1,0 +1,9 @@
+% Figure 1: Three-stage roadmap from analytical frequency damping to learned 2D and 3D energy landscapes.
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_roadmap.pdf}
+  \vspace{-4pt}
+  \caption{\textbf{Three-stage progression from analytical frequency damping to learned 3D latent landscapes.} \textbf{1}, For planar rotation, analytical damping $D_\sigma = e^{\sigma^2 A^2 / 2}$ directly attenuates high-frequency harmonic modes ($m$) of a linear latent $z = f_\theta(x)$ by $e^{-\sigma^2 m^2 / 2}$ before progressively restoring them as $\sigma \to 0^\circ$ (\Cref{sec:inference}). \textbf{2}, Because non-commuting 2D warps preclude Fourier block-diagonalization, score matching \citep{du2024ired} learns coarse-to-fine energy landscapes $F_\theta^k$ over explicit pixel warps $W(u)x$ (\Cref{sec:annealed}). \textbf{3}, Under 3D self-occlusion, our synthesis (\Cref{sec:joint}) moves learned coarse-to-fine landscapes $F_\theta^\tau$ into an $8^3$ volumetric latent $W_g V$.}
+  \label{fig:roadmap}
+  \vspace{-5pt}
+\end{figure*}

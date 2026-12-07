@@ -1,93 +1,125 @@
 \section{Results}
 \label{sec:results}
 
-\subsection{Act I: Multi-Scale Smoothing Repairs Inference and Mirrors Mental Rotation}
+\subsection{Sequential Frequency Smoothing Repairs Latent Optimization}
 \label{sec:results-linear}
 
-\begin{figure*}[!t]
-  \centering
-  \includegraphics[width=\linewidth]{fig_landscape}
-  \caption{\textbf{Frequency smoothing repairs test-time energy descent on 2D rotation.} \textbf{a}, Classification accuracy on rotated MNIST across $[-180^\circ,180^\circ)$ ($\text{mean}\pm\text{s.d.}$, 3 seeds, shaded $[-60^\circ,60^\circ]$ training range). \textbf{b}, Unsmoothed energy $\Egy(x,t,r)$ of a $120^\circ$-rotated test view traps descent from $t=0$ in a local valley (bottom: stopping histogram across $120^\circ$ views). \textbf{c}, Coarse-to-fine descent across Fourier-smoothed landscapes $\Egy^{\sigma}$ (\Cref{eq:blur}) guides \SMOOTHFOUND\% of trajectories to the global minimum near $-120^\circ$.}
-  \label{fig:descent}
-\end{figure*}
+We first ask why naive gradient descent fails outside the $\pm60^\circ$ training span even when the latent space is equivariant (\Cref{fig:descent}). Inside the shaded training range of \Cref{fig:descent}a, every model classifies rotated MNIST digits accurately, but outside it the unsmoothed energy $\Egy$ drops sharply (red dashed curve)---even though an exhaustive grid search over that \emph{exact same} energy stays flat around the full circle (\GRIDOUT\% OOD). \Cref{fig:descent}b shows the culprit: fine spatial harmonics ($m\le8$) carve oscillatory ripples across candidate angle $t$, trapping trajectories launched from $t=0$ in nearby local valleys (red stopping histogram) rather than the true inverse angle. The encoder already generalizes out-of-distribution; the bottleneck is purely non-convex optimization.
 
 \begin{figure}[!t]
   \centering
-  \includegraphics[width=\linewidth]{fig_mental_rotation}
-  \caption{\textbf{Chronometric mental-rotation scaling and transformation undoing.} \textbf{a}, Mean descent steps grow linearly with angular disparity $|\theta|$ across MNIST, Fashion-MNIST, and KMNIST ($\text{mean}\pm\text{s.d.}$, 3 seeds), mirroring human reaction times \citep{shepard1971mental}. \textbf{b}, Slant-corrected rotation undoing error $|(\hat\theta-\hat\theta_0)-\theta|$ stays near $1^\circ$ in-span and $<10^\circ$ OOD on MNIST and KMNIST (dotted: raw MNIST error including natural handwriting slant).}
-  \label{fig:mental}
+  \includegraphics[width=\linewidth]{fig_pose_tracking}
+  \caption{\textbf{Pose-undoing accuracy and exemplar diversity in Stage I.} \textbf{a}, Slant-corrected rotation-undoing error $|(\hat\theta-\hat\theta_0)-\theta|$ remains near $1^\circ$ in-span and below $10^\circ$ OOD on MNIST and KMNIST ($\text{mean}\pm\text{s.d.}$, 3 seeds, dotted: raw MNIST error including natural handwriting slant). \textbf{b}, Replacing single class prototypes with $1{,}000$ upright exemplars jointly lowers OOD undoing error and boosts OOD accuracy across all three grayscale benchmarks.}
+  \label{fig:tracking}
 \end{figure}
 
-Trained on $\pm60^\circ$ views without labels, poses, or pair angles, naive descent on the unsmoothed linear latent energy $\Egy$ stalls in high-frequency local minima (\Cref{fig:descent}b): only \PLAINFOUND\% of $120^\circ$ MNIST views reach their global minimum, dropping accuracy from \PLAININ\% in-span to \PLAINOUT\% OOD even though exhaustive grid evaluation reaches \GRIDOUT\% (\Cref{fig:descent}a). Descending across closed-form Fourier-smoothed landscapes $\Egy^{\sigma}$ (\Cref{eq:blur}) from $\sigma=90^\circ$ to $0^\circ$ raises global-minimum recovery to \SMOOTHFOUND\% and restores \SMOOTHIN\% in-span and \SMOOTHOUT\% OOD accuracy (\Cref{fig:descent}c). A matched CNN reaches \CNNIN\% in-span but falls to \CNNOUT\% OOD, whereas equipping that CNN with a $36$-angle test-time search recovers \SEARCHOUT\% OOD, confirming that test-time pose search drives extrapolation.
+Annealing the closed-form damping operator $D_\sigma$ from $\sigma=90^\circ$ down to $0^\circ$ (\Cref{eq:blur}) removes this obstacle (\Cref{fig:descent}c). At wide $\sigma$, high-frequency ripples vanish into a single smooth basin that pulls trajectories straight toward alignment, and progressively restoring finer modes sharpens the minimum without losing the basin (blue stopping histogram, \SMOOTHFOUND\% global-minimum recovery). In \Cref{fig:descent}a and \Cref{tab:2d} (Act I), smoothed descent restores \SMOOTHOUT\% OOD accuracy on MNIST with $6.2^\circ$ rotation-undoing error (\Cref{fig:tracking}a)---without using class labels, pose labels, or pair angles during encoder training. By contrast, a matched CNN trained on the same views collapses to \CNNOUT\% OOD unless given an explicit test-time rotation search, confirming that test-time pose optimization drives extrapolation.
 
-Across MNIST, Fashion-MNIST, and KMNIST, mean optimization steps grow linearly with $|\theta|$ ($8.7$ in-span to $16.6$ OOD on MNIST), reproducing human mental-rotation chronometry \citep{shepard1971mental} while undoing OOD rotations to a tracking error of $6.2^\circ$ on MNIST and $6.9^\circ$ on KMNIST (\Cref{fig:mental}, \Cref{tab:2d}). On Fashion-MNIST and KMNIST, $1{,}000$ upright exemplars also outperform single learned prototypes ($72.0\%$ vs.\ $25.6\%$ OOD on KMNIST, cutting tracking error from $78.5^\circ$ to $6.9^\circ$) by preserving multi-modal intra-class variation. On RGB CIFAR-10, balancing $\mathcal{L}_{\text{land}}$ against $3{,}072$-pixel reconstruction ($\lambda_{\text{land}}=100$) lifts in-span accuracy from $32.7\%$ to $63.3\%$ ($10.0^\circ$ in-span error), though background crops limit planar prototype matching OOD ($30.9\%$).
+Walking through \Cref{fig:tracking}b and the prototype versus exemplar rows of \Cref{tab:2d} (Act I) highlights a second geometric relation. On visually diverse benchmarks such as KMNIST and Fashion-MNIST, summarizing each class by a single learned prototype (open circles in \Cref{fig:tracking}b) averages distinct character styles or garment silhouettes into a blurred template, leaving large pose errors and poor OOD accuracy. Matching against stored upright exemplars (filled circles) preserves multi-modal intra-class structure, shifting every benchmark up and to the right in \Cref{fig:tracking}b and nearly tripling KMNIST OOD accuracy to $72.0\%$. On natural CIFAR-10 images, balancing the classification landscape loss against pixel reconstruction substantially improves in-span recognition (\Cref{tab:2d}), though background clutter at square image corners still limits purely rotational matching.
 
-\begin{table*}[!t]
+\begin{table*}[b]
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{3.4pt}
-  \caption{\textbf{Classification accuracy and transformation-undoing error across four 2D datasets ($\text{mean}\pm\text{s.d.}$, 3 seeds).} \emph{In} / \emph{Out}: label accuracy (\%) inside and outside training spans. $\Delta\theta_{\text{out}}$: OOD rotation-undoing error in degrees (mean tracking error in Act I, median residual rotation after 4-DOF un-warping in Act II).}
-  \label{tab:2d}
-  \resizebox{\textwidth}{!}{\input{tables/tab_2d_benchmarks}}
+  \setlength{\tabcolsep}{3.6pt}
+  \caption{\textbf{STL-10 classification and pose-undoing scaling across $32\times32$, $64\times64$, and $96\times96$ pixels ($\text{mean}\pm\text{s.d.}$, 3 seeds).} Spatially pooled ResNet backbones hold parameter count fixed, cut OOD residual rotation error $\Delta\theta_{\text{out}}$ by more than threefold, and outperform the all-pose CNN oracle at every resolution.}
+  \label{tab:stl10}
+  \resizebox{\textwidth}{!}{\input{tables/tab_stl10}}
 \end{table*}
 
-\subsection{Act II: Learned Annealed Landscapes Generalize Across Non-Commuting 2D Warps}
+\subsection{Learned Landscapes Extrapolate Across Non-Commuting 2D Warps}
 \label{sec:results-annealed}
 
 \begin{figure}[!t]
   \centering
   \includegraphics[width=\linewidth]{fig_annealed}
-  \caption{\textbf{Multi-operator 2D canonicalization on MNIST.} Accuracy across rotation ($\pm180^\circ$), zoom ($0.55$--$1.5\times$), and shift ($\pm6\text{ px}$) when the swept operator leaves its training span (shaded) while the other two vary inside theirs ($\text{mean}\pm\text{s.d.}$, 3 seeds). Bottom: representative compound test views.}
+  \caption{\textbf{Multi-operator 2D canonicalization on MNIST.} Accuracy across rotation ($\pm180^\circ$), zoom ($0.55$--$1.5\times$), and shift ($\pm6\text{ px}$) as one operator leaves its training span (shaded) while the other two vary inside theirs ($\text{mean}\pm\text{s.d.}$, 3 seeds). Bottom: example compound test views.}
   \label{fig:kinds}
 \end{figure}
 
-\begin{figure*}[!t]
+When rotation, zoom, and shift act together, non-commuting generators rule out analytical Fourier damping, so Stage II replaces $D_\sigma$ with learned coarse-to-fine warp landscapes (\Cref{fig:kinds}, \Cref{tab:2d} Act II). Across the three OOD sweep panels of \Cref{fig:kinds}a--c, all methods perform comparably inside the shaded training intervals, but once rotation, scale, or translation leaves its training range, both the matched feed-forward CNN (solid dark curve) and the EBM evaluated without descent ($u=0$, red dashed) degrade steeply. Annealed descent over $F_\theta^k$ (solid blue) un-warps compound test views (bottom row of \Cref{fig:kinds}) back into the canonical frame, tracking the \emph{all-pose CNN oracle} (dotted) across every dataset in \Cref{tab:2d} ($96.3\%$ OOD on MNIST, $78.0\%$ on CIFAR-10). Notably, withholding all training poses (\emph{pose withheld}) sacrifices almost no accuracy because perturbing views around $u=0$ already teaches restoring slopes when training data are roughly upright.
+
+\begin{figure*}[t]
   \centering
   \includegraphics[width=\linewidth]{fig_boundary_stl10}
-  \caption{\textbf{Boundary pose exposure and natural-image resolution scaling.} \textbf{a}, MNIST OOD accuracy as denoising noise reach grows from $1.0\times$ to $2.0\times$ training span ($0$ OOD pose views). \textbf{b}, At $2\times$ reach, just $5$--$15$ pose-labelled OOD views saturate 1-start canonicalization while a pose-regressing CNN stays below $70\%$. \textbf{c}, Unpooled dense backbones suffer quadratic parameter growth from $32$ to $96\text{ px}$, whereas pooled ResNet stays fixed ($5.19\text{M}$). \textbf{d}, Pooled ResNet unlocks monotonic STL-10 OOD gains, beating the all-pose CNN oracle at every resolution.}
+  \caption{\textbf{Why learned score landscapes extrapolate and how spatial pooling unlocks natural-image scaling.} \textbf{a}, MNIST OOD accuracy as Gaussian training noise reach expands from $1.0\times$ to $2.0\times$ the training span using zero OOD views. \textbf{b}, Under truncated noise, adding just $5$--$15$ pose-labelled OOD views saturates single-start canonicalization while a pose-regressing CNN stays below $70\%$. \textbf{c}, Unpooled dense backbones suffer quadratic parameter growth from $32$ to $96\text{ px}$, whereas pooled ResNet stays constant ($5.19\text{M}$). \textbf{d}, Pooled ResNet unlocks monotonic STL-10 OOD gains, surpassing the all-pose CNN oracle at every resolution.}
   \label{fig:boundary-stl10}
 \end{figure*}
 
-Learning $K=10$ denoised warp landscapes (\Cref{sec:annealed}) handles simultaneous rotation, zoom, and shift while replacing Euclidean pixel distance with a discriminative energy (\Cref{fig:kinds}, \Cref{tab:2d}). On MNIST, single-start descent reaches \ANNIN\% in-span and \ANNOUT\% OOD ($96.3\%$ with four starts), beating no-descent (\NODOUT\%) by $+36.4$ percentage points (pp) and the matched CNN (\VIEWSOUT\%, or \POSECNN\% with pose regression) by $+26.7\text{ pp}$. Across Fashion-MNIST, KMNIST, and ResNet-18 CIFAR-10 (\Cref{tab:2d}), four-start descent achieves $85.3\%$, $91.7\%$, and $78.0\%$ OOD---matching the \emph{all-pose CNN oracle} (\EVERYMNIST\%, \EVERYFASHION\%, \EVERYKMNIST\%, \EVERYCIFAR\%) within $0.7\text{ pp}$ while physically undoing OOD warps to a median residual rotation of $6.3^\circ$, $0.8^\circ$, $2.7^\circ$, and $2.5^\circ$. Withholding training poses entirely (\emph{pose withheld}) loses only \WITHHELD\text{ pp} on MNIST ($95.9\%$ OOD, $8.5^\circ$ error) and reaches $74.4\%$ OOD on CIFAR-10 ($+15.9\text{ pp}$ over the CNN, $23.3^\circ$ residual matching the $\sigma=20^\circ$ upright training spread).
+\Cref{fig:boundary-stl10}a,b unpacks \emph{why} learned score fields still point downhill far outside the $\pm60^\circ$ training range. Expanding the Gaussian perturbation width in \Cref{eq:slope} from $1\times$ to $2\times$ the training span---using \emph{zero} OOD images---steadily lifts single-start OOD accuracy from $72.3\%$ to $93.5\%$ (\Cref{fig:boundary-stl10}a), because wide training noise synthetically exposes the score network to heavily rotated warps. Conversely, when training noise is truncated strictly at the span boundary (\Cref{fig:boundary-stl10}b), adding just a handful ($5$--$15$) of pose-labelled OOD views stitches the outer funnel back together, whereas a feed-forward CNN pose regressor remains flat below $70\%$.
 
-Probing why score matching extrapolates beyond $\pm60^\circ$ on MNIST (\Cref{fig:boundary-stl10}a,b) shows that widening Gaussian noise reach from $1.0\times$ to $2.0\times$ with \emph{zero} OOD views lifts 1-start OOD accuracy from $72.3\%$ to $93.5\%$ ($95.7\%$ with 4 starts at $1.5\times$ reach). Under truncated noise (\emph{beyond 0}, $78.1\%$), adding just $5$ pose-labelled OOD views jumps 1-start accuracy to $91.5\%$ ($93.0\%$ at $15$ views), whereas a pose-supervised CNN remains stuck at $69.5\%$.
-
-\subsection{Act III: Spatial Pooling Unlocks Resolution Scaling on Natural Photographs}
-\label{sec:results-stl10}
-
-\begin{table*}[!t]
-  \centering
-  \footnotesize
-  \setlength{\tabcolsep}{3.6pt}
-  \caption{\textbf{STL-10 classification and pose-undoing scaling across $32\times32$, $64\times64$, and $96\times96$ pixels ($\text{mean}\pm\text{s.d.}$, 3 seeds).} Pooled ResNet backbones keep parameter count fixed, cut OOD residual rotation error $\Delta\theta_{\text{out}}$ from $37.6^\circ$ to $9.9^\circ$--$11.6^\circ$, and beat the all-pose CNN oracle at every resolution.}
-  \label{tab:stl10}
-  \resizebox{\textwidth}{!}{\input{tables/tab_stl10}}
-\end{table*}
-
-Scaling natural photographs from $32$ to $96\text{ px}$ on STL-10 exposes a sharp architectural divide (\Cref{fig:boundary-stl10}c,d, \Cref{tab:stl10}). Flattening unpooled feature maps (\emph{plain}) inflates parameters from $2.77\text{M}$ to $19.55\text{M}$, overfitting the $4{,}500$ training images, leaving OOD pose error at $37.6^\circ$, and stalling OOD accuracy at $38.9\%$. Spatially pooled \emph{ResNet} ($5.19\text{M}$ fixed) cuts OOD rotation error to $9.9^\circ$--$11.6^\circ$ and lifts OOD accuracy monotonically across $32\to64\to96\text{ px}$ from $51.9\%$ to $60.5\%$ to $62.2\%$ ($50.8\%\to56.9\%\to60.1\%$ with pose withheld), \textbf{surpassing the all-pose CNN oracle} at $96\text{ px}$ ($55.1\%$) by $+7.1\text{ pp}$ OOD and $+7.7\text{ pp}$ in-span.
-
-\subsection{Act IV: 3D Volumetric \texorpdfstring{$\mathrm{Sim}(3)$}{Sim(3)} Canonicalization and the Invariance Tax}
-\label{sec:results-sim3d}
-
-\begin{figure*}[!t]
+\begin{figure*}[t]
   \centering
   \includegraphics[width=\linewidth]{fig_sim3d_and_tax}
-  \caption{\textbf{6-DOF 3D $\mathrm{Sim}(3)$ classification, pose undoing, and the universal feed-forward invariance tax.} \textbf{a}, Held-out ModelNet10 accuracy across 3D tilt $[0^\circ,180^\circ]$ (shaded $\le30^\circ$ upright label span). \textbf{b}, Share of unseen 3D views canonicalized to $\text{tilt}\le30^\circ$ and across all 6 DOFs vs.\ initial tilt. \textbf{c}, OOD accuracy across individual operators and simultaneous \emph{Joint OOD}. \textbf{d}, Canonical in-span shift $\Delta\text{Acc}_{\text{In}}$ vs.\ ERM CNN across all four benchmarks.}
+  \vspace{-3pt}
+  \caption{\textbf{6-DOF 3D $\mathrm{Sim}(3)$ canonicalization and the universal feed-forward invariance tax.} \textbf{a}, Unseen ModelNet10 accuracy across 3D tilt $[0^\circ,180^\circ]$ (shaded $\le30^\circ$ upright label span). \textbf{b}, Share of unseen 3D views canonicalized into the $\le30^\circ$ upright cap and across all 6 DOFs. \textbf{c}, OOD accuracy across individual operators and simultaneous \emph{Joint OOD}. \textbf{d}, Canonical upright accuracy shift $\Delta\text{Acc}_{\text{In}}$ relative to an upright ERM CNN across all four visual domains.}
   \label{fig:sim3d}
+  \vspace{-3pt}
 \end{figure*}
 
-\begin{table*}[!t]
+\begin{table*}[b]
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{3.0pt}
-  \caption{\textbf{3D $\mathrm{Sim}(3)$ classification and 6-DOF pose undoing on held-out ModelNet10 objects at $128\times128\text{ px}$ ($\text{mean}\pm\text{s.d.}$).} \emph{OOD pose undoing}: share brought within $\text{tilt}\le30^\circ$, full 6-DOF canonicalization rate, and mean residual tilt ($\Delta\theta$) and shift ($\Delta xy$). $^{\dagger}$Two completed 24k seeds ($s_1,s_2$, adding $s_0$@16k gives $92.3\pm0.1\%$ In / $84.3\pm0.4\%$ Beyond). $^{\ddagger}$Completed 24k seed $s_0$ followed by 3-seed snapshot ($s_0$@24k, $s_1,s_2$@16k, confirmed by two 36k-schedule seeds at step 24k giving $93.0/86.1\%$ and $92.9/85.8\%$). $^{\S}$All 3 seeds at 16k checkpoint ($67\%$ of schedule).}
+  \renewcommand{\arraystretch}{0.93}
+  \setlength{\tabcolsep}{2.8pt}
+  \caption{\textbf{3D $\mathrm{Sim}(3)$ benchmark, volumetric canonicalization ablations, and OOD concept separability ($\text{mean}\pm\text{s.d.}$, 3 seeds).} \textbf{a}, Cross-paradigm accuracy on unseen ModelNet10 shapes at $128\times128\text{ px}$ across CLIP, Claude VLMs, matched ResNet-18 CNNs, and Volumetric $\mathrm{Sim}(3)$ EBMs. \textbf{b}, Volumetric EBM ablations ($u=0$ without descent, \emph{Told} ground-truth pose) and 6-DOF pose-undoing rates. \textbf{c}, Embedding-space OOD concept separability across 2D and 3D (Fisher ratio $\mathcal{J}=\text{Tr}(S_B)/\text{Tr}(S_W)$, cosine silhouette $s$, and leave-one-out nearest-centroid accuracy). $^{\dagger}$Seeds at $20\text{k}$--$24\text{k}$ eval. $^{\ddagger}$Periodic $20\text{k}$ eval. $^{\S}$Two seeds at $42\text{k}$ and one at $24\text{k}$.}
   \label{tab:sim3d}
-  \resizebox{\textwidth}{!}{\input{tables/tab_sim3d}}
+  \input{tables/tab_sim3d}
 \end{table*}
 
-On $798$ unseen ModelNet10 3D objects under joint 6-DOF $\mathrm{Sim}(3)$ changes at $128\times128\text{ px}$ (\Cref{fig:sim3d}, \Cref{tab:sim3d}), standard \emph{CNN usual} ($5.97\text{M}$) reaches $92.9\%$ upright ($\le30^\circ$) but collapses to $55.8\%$ OOD and $28.7\%$ on \emph{Joint OOD}, while $428\text{M}$-parameter CLIP ViT-L/14 reaches $35.7\%$ zero-shot and $65.7\%$ via linear probing ($51.1\%$ Joint OOD). With half the CNN parameters ($3.17\text{M}$), our Volumetric $\mathrm{Sim}(3)$ EBM retains $93.0\%$ upright accuracy ($92.8\pm0.3\%$ 3-seed) while lifting OOD accuracy from $29.5\%$ (no descent) to $85.9\%$ ($76.3\%$ Joint OOD). Across unseen OOD poses---including $90^\circ$ sideways and $180^\circ$ inverted objects---descent brings $84.6\%$ ($83.4\%$ 3-seed) of 3D tilts back into the upright $\le30^\circ$ cap and canonicalizes all 6 DOFs on $65.9\%$ of views ($74.9\%$ on \emph{fullpose}), leaving just $3.0^\circ$--$3.4^\circ$ tilt and $0.29$--$0.38\text{ px}$ shift error (\Cref{fig:sim3d}b, \Cref{tab:sim3d}). Three comparisons stand out:
+\subsection{Spatial Pooling Unlocks Resolution Scaling on Natural Photographs}
+\label{sec:results-stl10}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{fig_geometry}
+  \vspace{-4pt}
+  \caption{\textbf{3D orientation-sphere trajectories, concept separability, and the heading-circularity law.} \textbf{a}, Geodesic paths of OOD ModelNet10 views ($60^\circ$--$165^\circ$ tilt, open rings) ascending $S^2$ toward the upright North Pole ($0^\circ$, star) alongside 6-start outcome shares. \textbf{b}, Unrolled azimuthal pole map with rendered \emph{chair} poses illustrating the $0^\circ$ standing center, the four $90^\circ$ cuboid-face resting spots, and the $180^\circ$ inverted rim. \textbf{c}, t-SNE clouds of OOD 3D views across 10 classes before ($u=0$) vs.\ after ($\hat u$) canonicalization. \textbf{d}, OOD leave-one-out nearest-centroid separability across 2D and 3D ($\text{mean}\pm\text{s.d.}$, 3 seeds). \textbf{e}, Top-2 PCA loops under $360^\circ$ heading spin: asymmetric \emph{toilet} traces a $1\times$ circle, whereas $180^\circ$-symmetric \emph{table} folds into a $2\times$ ($m=2$) loop. \textbf{f}, Circularity $C_1$ scales linearly with visual heading prominence in 3D ($r=0.93$) and 2D ($r=0.87$).}
+  \label{fig:geometry}
+  \vspace{-5pt}
+\end{figure*}
+
+Scaling natural photographs from $32$ to $96\text{ px}$ on STL-10 exposes a sharp interaction between backbone design and resolution (\Cref{fig:boundary-stl10}c,d, \Cref{tab:stl10}). As \Cref{fig:boundary-stl10}c shows, flattening unpooled feature maps causes parameter count to grow quadratically with image width (red dashed curve), overfitting STL-10's small labelled set so OOD accuracy stalls completely across resolution (\Cref{fig:boundary-stl10}d, red triangles). Spatial pooling in a ResNet backbone decouples parameter count from resolution (flat blue line in \Cref{fig:boundary-stl10}c). With capacity held fixed, higher resolution contributes cleaner edge and texture gradients for warp alignment rather than overfitting, cutting rotation error more than threefold in \Cref{tab:stl10} and driving steady OOD accuracy gains in \Cref{fig:boundary-stl10}d that \textbf{surpass the all-pose CNN oracle} at $96\text{ px}$ ($62.2\%$ vs.\ $55.1\%$, and remain above the oracle even with poses withheld).
+
+\subsection{Volumetric Embedding Landscapes Overcome 3D Self-Occlusion and Eliminate the Invariance Tax}
+\label{sec:results-sim3d}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{fig_mental_rotation}
+  \vspace{-4pt}
+  \caption{\textbf{Psychophysical signatures and decoded internal unturning across 2D and 3D EBMs.} \textbf{a}, Mean unclipped single-start steps to reach within $15^\circ$ of upright (3 seeds $\pm1\text{ s.d.}$): in 2D ($\pm60^\circ$ span), noise-extrapolated outer slopes require steadily more steps out to $180^\circ$ ($2.5\to5.6$ steps across $30^\circ$--$180^\circ$), whereas 3D depth tilt ($0^\circ$--$180^\circ$ pairs) rises across $0^\circ$--$90^\circ$ ($0\to2.7$ steps) and plateaus on calibrated wide-scale jumps \citep{shepard1971mental}. \textbf{b}, Mean halting steps of the views that halt (top) and share not halting within $100$ steps (bottom) across 2D zoom ($0.55$--$2\times$) and shift ($1{,}000$ MNIST digits, 3 seeds $\pm1\text{ s.d.}$). \textbf{c}, Flat canonical energy gap separating normal from mirror-reflected characters across $[-180^\circ,180^\circ]$ ($83.1\%$ AUROC on MNIST). \textbf{d}, Non-circular Shepard test \citep{shepard1987universal}: decision consistency $P(\hat y=\hat y_{\text{clean}})$ vs.\ normalized internal canonical feature distance $d$ under unmodelled shear $\gamma\in[0,1.2]$ collapses $0^\circ$ and $120^\circ$ OOD views onto one Gaussian-like curve ($R^2=0.93$ vs.\ exponential $R^2=0.73$). \textbf{e},\textbf{f}, Decoder $g_\psi$ snapshots visualize continuous 2D unturning ($150^\circ\to3^\circ$) and 3D depth unturning ($120^\circ\to98^\circ\text{ edge-on}\to6^\circ$). \textbf{g}, Example sheared test views ($\gamma=0.0$--$1.2$).}
+  \label{fig:mental}
+  \vspace{-5pt}
+\end{figure*}
+
+Evaluating unseen 3D ModelNet10 shapes under 6-DOF $\mathrm{Sim}(3)$ transformations tests whether volumetric latent transport overcomes self-occlusion (\Cref{fig:sim3d}, \Cref{tab:sim3d}a,b). Walking left-to-right across \Cref{fig:sim3d}a, an upright-trained ResNet-18 (\emph{CNN usual}, solid black) achieves $92.9\%$ inside the shaded $\le30^\circ$ upright cap but plunges as soon as objects tilt sideways or upside-down, and degrades further under simultaneous \emph{Joint OOD} shifts, zooms, and tilts (\Cref{fig:sim3d}c). Pretrained foundation models follow the same trajectory in \Cref{fig:sim3d}a,c and \Cref{tab:sim3d}a: neither CLIP ViT-L/14 linear probes (purple) nor frontier Claude Haiku and Opus 5.5 vision-language models---even when prompted with thirty upright reference renders and chain-of-thought reasoning---generalize reliably beyond upright views, falling near $53\%$--$57\%$ on OOD tilts. Internet-scale pretraining does not replace explicit 3D geometric alignment.
+
+In contrast, 6-start $\mathrm{Sim}(3)$ descent inside our volumetric embedding keeps recognition nearly flat across the entire $0^\circ$--$180^\circ$ tilt range (\Cref{fig:sim3d}a, solid blue), reaching \textbf{$88.7\%$ OOD tilt accuracy} while preserving $93.1\%$ upright accuracy (\Cref{tab:sim3d}a). \Cref{fig:sim3d}b and the ablations in \Cref{tab:sim3d}b show the mechanism directly: without test-time descent ($u=0$, red dashed in \Cref{fig:sim3d}a), the volumetric model drops just like a standard CNN, whereas annealed descent physically rotates, scales, and centers $86.2\%$ of unseen OOD views back into the $\le30^\circ$ upright cap (within $\sim3^\circ$ residual tilt), approaching the \emph{Told}-pose upper bound. Even without upright teacher distillation, \emph{EBM no-distill} (green dashed) consistently outperforms SimCLR-trained \emph{CNN pairs} on matched view pairs.
+
+Comparing canonical upright performance across all four visual domains in \Cref{fig:sim3d}d reveals a broader trade-off. Training a single feed-forward network across all poses (\emph{CNN oracle}, red bars) systematically lowers upright accuracy relative to an upright specialist---an \emph{invariance tax} that deepens as the transformation group grows more complex, reaching \textbf{$-8.8$ percentage points in 3D $\mathrm{Sim}(3)$}. Test-time canonicalization (blue bars) eliminates this tax entirely: because $W_g$ brings arbitrary views into the upright frame before classification, the readout $h_\theta$ retains full specialist precision while matching or beating the oracle out-of-distribution.
+
+\subsection{Latent Geometry, Concept Separability, and Heading Circularity}
+\label{sec:results-geometry}
+
+To understand \emph{how} test-time canonicalization reorganizes internal representations, we inspect pose trajectories on the 3D orientation sphere $S^2$ alongside the geometry of the learned embedding clouds (\Cref{fig:geometry}, \Cref{tab:sim3d}c).
+
+\paragraph{Geodesic Convergence and Cuboid Resting Traps on $S^2$.}
+\Cref{fig:geometry}a traces individual 3D descent trajectories across the orientation sphere $S^2$: starting from sideways and inverted tilts (open rings), object axes sweep along smooth paths into the upright North Pole cap (star). Unrolling the sphere into an azimuthal pole map (\Cref{fig:geometry}b) explains the remaining failure modes: non-upright endpoints do not scatter randomly, but collect at four $90^\circ$-spaced equatorial spots and along the inverted $180^\circ$ rim---poses where cuboid objects such as chairs, dressers, or monitors lie flat on a side face or upside-down (rendered callouts in \Cref{fig:geometry}b). Because these axis-aligned resting poses form plausible silhouettes, contrastive alignment alone leaves shallow local valleys there, which the ranking margin $\mathcal{L}_{\text{rank}}$ drains (\Cref{tab:sim3d}b).
+
+\paragraph{Untangling Concept Point Clouds Beyond Feed-Forward Oracles.}
+\Cref{fig:geometry}c,d and \Cref{tab:sim3d}c show how canonicalization reshapes the embedding space globally. Before descent ($u=0$, \Cref{fig:geometry}c left), pose variation dominates class identity, tangling all ten 3D categories into a single overlapping cloud with slightly negative silhouette scores. After canonicalization ($\hat u$, \Cref{fig:geometry}c right), views of each category collapse into a well-separated cluster, multiplying Fisher class separability roughly fivefold across both 2D and 3D benchmarks (\Cref{tab:sim3d}c) and lifting 3D OOD nearest-centroid accuracy from $59.2\%$ to $83.0\%$ (\Cref{fig:geometry}d). Strikingly, canonicalized embeddings achieve twice the silhouette score and $+12.9$ percentage points higher nearest-centroid accuracy than even the \emph{all-pose CNN oracle}: rather than forcing a feed-forward network to partition curved multi-view manifolds, test-time alignment brings every view into one shared coordinate frame before readout.
+
+\paragraph{Heading Circularity Scales with Visual Asymmetry.}
+Along symmetries left intentionally \emph{uncollapsed} before readout---$360^\circ$ compass spin around gravity in 3D, or planar rotation in 2D---\Cref{fig:geometry}e,f reveals structured cyclic manifolds in the top-2 PCA plane (whereas standard supervised CNNs crush heading variation). Crucially, the winding number of each latent loop reflects the object's own visual symmetry (\Cref{fig:geometry}e): objects with distinct fronts and backs, such as \emph{toilet} or \emph{chair} (and asymmetric digits like `6'), trace single-winding ($1\times$, $m=1$) circles, whereas $180^\circ$-symmetric objects whose opposite headings look identical, such as a rectangular \emph{table} (or digit `1'), fold cleanly into double-winding ($2\times$, $m=2$) loops. Across held-out objects, single-winding Fourier power $C_1$ scales linearly with visual heading asymmetry in both 3D ($r=0.93$) and 2D ($r=0.87$, \Cref{fig:geometry}f).
+
+\subsection{Psychophysical Signatures and Decoded Unturning Trajectories}
+\label{sec:results-psych}
+
+\paragraph{Non-Circular Chronometry and Generalization Probes.}
+Comparing optimization dynamics to human perception \citep{shepard1971mental,shepard1987universal} requires avoiding two methodological traps: clipping angular step sizes would make step count proportional to angle by construction, and averaging halting steps over non-converging views inflates far-angle means via the step cap. Because Stages II and III use unclipped score updates $\sigma_k\partial F_\theta^k$, we probe single-start trajectories directly across \Cref{fig:mental}a--g:
 \begin{enumerate}\setlength\itemsep{1.5pt}
-  \item \textbf{Fair paired-view comparison without distillation:} Given identical paired views and 6-D pose supervision, \emph{EBM no-distill} beats \emph{CNN pairs} by $+4.3\text{ pp}$ overall ($84.3\%$ vs.\ $80.0\%$), $+8.2\text{ pp}$ on OOD tilts, and $+6.6\text{ pp}$ on Joint OOD while recovering 6-DOF pose ($64.2\%$).
-  \item \textbf{Ranking and distillation trade-offs:} Ablating $\mathcal{L}_{\text{rank}}$ drops OOD accuracy to $82.0\%$, whereas unlabelled full-range zoom/shift pairs (\emph{fullpose} @ 16k) lift Joint OOD to $83.3\%$ and 6-DOF recovery to $74.9\%$. Adding upright logit distillation makes feed-forward CNNs competitive on labels alone ($86.6\%$--$88.1\%$), yet they still lose $-1.5\text{ pp}$ upright accuracy ($91.4\%$ vs.\ $92.9\%$), discard test-time pose, and trail the EBM's pose-known ceiling (\emph{Told pose}: $90.6\%$--$92.1\%$).
-  \item \textbf{Universal feed-forward invariance tax:} Across all four benchmarks (\Cref{fig:sim3d}d), training a single feed-forward network across all poses (\emph{CNN oracle}) penalizes upright accuracy by $-2.2\text{ pp}$ (MNIST), $-4.2\text{ pp}$ (CIFAR-10), $-2.0\text{ pp}$ (STL-10), and \textbf{$-8.8\text{ pp}$ in 3D $\mathrm{Sim}(3)$} ($92.9\%\to84.1\%$). Volumetric EBM canonicalization eliminates this tax, beating the 3D oracle by $+8.9\text{ pp}$ in-span and $+4.0\text{ pp}$ OOD.
+  \item \textbf{Slope calibration governs 2D vs.\ 3D arrival time (\Cref{fig:mental}a):} Measuring the first step to enter within $15^\circ$ of upright reveals how training coverage shapes unturning dynamics. In 2D ($\pm60^\circ$ training span, blue circles), far-away slopes are learned only through synthetic Gaussian noise and under-shoot ($\sim30^\circ$ per step), so arrival time climbs steadily across $30^\circ$--$180^\circ$ ($2.5\to5.6$ steps, $+0.60$ steps per $30^\circ$, $R^2=0.99$). In 3D (green squares), unlabelled view pairs span $0^\circ$--$180^\circ$ and calibrate wide-scale slopes globally: arrival rises from $0$ to $2.7$ steps across $0^\circ$--$90^\circ$ and then plateaus ($2.3$--$2.9$ steps across $90^\circ$--$150^\circ$, $3.7$ at $180^\circ$) once the first steps bring tilted volumes into the upright funnel.
+  \item \textbf{Mental size scaling and spatial scanning (\Cref{fig:mental}b):} Under an upright free-energy threshold (plotting halted views separately from the non-halting share), shift yields a shallow symmetric V ($3.2\to3.9$ steps at $\pm2$ spans), whereas shrinking digits to $0.55\times$ triples latency ($3.1\to10.4$ steps, $95\%$ accuracy) and extreme $2\times$ zoom stalls when the circular aperture clips outer strokes.
+  \item \textbf{Zero-shot chiral mirror rejection (\Cref{fig:mental}c):} Because proper rotations preserve handedness, mirror-reflected chiral characters never reach the canonical basin, maintaining a flat energy gap above normal characters across $[-180^\circ,180^\circ]$ ($83.1\%$ zero-shot AUROC on MNIST) analogous to ``different'' trials in mental rotation \citep{shepard1971mental}.
+  \item \textbf{Rotation-invariant, Gaussian-like generalization (\Cref{fig:mental}d--g):} Testing Shepard's law \citep{shepard1987universal} without geometric circularity requires plotting behavioural consistency $P(\hat y(x_{\gamma,\theta})=\hat y(x_{0,0}))$ against internal canonical feature distance $d$ rather than cosine similarity against physical shear $\gamma$ (\Cref{fig:mental}g). Across $\gamma\in[0,1.2]$, $0^\circ$ upright and $120^\circ$ OOD rotated digits collapse onto one curve ($98.9\%$ match at $\gamma=0, 120^\circ$), holding a flat shoulder inside the class basin ($d\lesssim0.6$) before decaying as a Gaussian ($R^2=0.93$) rather than an exponential ($R^2=0.73$)---matching deterministic boundary crossing under $L_2$ feature perturbations, while decoder snapshots (\Cref{fig:mental}e,f) visualize continuous 2D and 3D unturning.
 \end{enumerate}

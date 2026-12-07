@@ -29,9 +29,23 @@
 \usepackage{subcaption}        % subfigures (Figure 1)
 \setlength{\columnsep}{20pt}   % gap between the two columns (each is 3.36in wide)
 \emergencystretch=1.5em       % lets a narrow column take a looser line where it would otherwise run into the gap
+% ---- balanced float spacing so no page becomes float-only or pure text ----
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{3}
+\setcounter{dbltopnumber}{1}
+\renewcommand{\topfraction}{0.74}
+\renewcommand{\bottomfraction}{0.68}
+\renewcommand{\dbltopfraction}{0.72}
+\renewcommand{\textfraction}{0.18}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
 \usepackage[super,sort&compress]{natbib}
 \usepackage[colorlinks,allcolors=blue!45!black]{hyperref}
 \usepackage{cleveref}          % load after hyperref
+\usepackage{stfloats}          % enables [b] bottom double-column floats for balanced pages
 \usepackage{flushend}          % equal columns on the last page
 
 % ---- macros -------------------------------------------------
@@ -62,7 +76,7 @@
 % ---- references: Nature format --------------------------------
 \setcitestyle{citesep={,}}               % superscripts read 1,2 and not 1;2
 \renewcommand{\bibnumfmt}[1]{#1.}        % list labels read "1." and not "[1]"
-\renewcommand{\bibfont}{\normalsize}       % same size as the body text
+\renewcommand{\bibfont}{\small}            % compact Nature reference size
 \setlength{\bibsep}{0pt plus 1pt}
 
 % ---- title block ---------------------------------------------

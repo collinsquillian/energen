@@ -1,30 +1,20 @@
-% Figure 1, the commitment of Section 3 (TikZ): (a) the commutative square, (b) the same model as
-% an architecture, (c) the annealed model underneath. All share notation and colours and are enlarged together by
-% \figonescale, so their fonts stay equal. Input from sections/03_method.tex; PNG previews are built by fig1_png.sh.
+% Figure: Linear Latent Model (a) commutative square and (b) architecture (Fig 1c removed).
 \input{figures/fig1_styles}
-\newcommand{\figonescale}{1.3}   % common zoom of the panels, as in the midterm report; the two box widths below are the panels' drawn widths at this zoom
+\newcommand{\figonescale}{1.24}
 \begin{figure*}[t]
   \centering
-  \begin{subfigure}[b]{0.46\linewidth}
+  \begin{subfigure}[b]{0.42\linewidth}
     \centering
     \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1a_square.tikz}}}
     \caption{The commutative square.}
     \label{fig:square-a}
   \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.503\linewidth}
+  \begin{subfigure}[b]{0.55\linewidth}
     \centering
     \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1b_architecture.tikz}}}
     \caption{The same model as an architecture.}
     \label{fig:square-b}
   \end{subfigure}
-
-  \vspace{6pt}
-  \begin{subfigure}[b]{\linewidth}
-    \centering
-    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1c_annealed.tikz}}}
-    \caption{The annealed model as an architecture, and its learned landscapes.}
-    \label{fig:annealed-arch}
-  \end{subfigure}
-  \caption{Whatever change $t_{ab}$ the object experiences between two views $x_a$ and $x_b$, its change between encodings $z_a$ and $z_b$ follows a linear matrix operation which is shared by all objects. Colours mark the encoder (blue), the decoder (orange), the action (violet) and the losses (red). $\mathcal{L}_{\text{auto}}$ compares the decoded $z_a$ with $x_a$, $\mathcal{L}_{\text{trans}}$ the transformed embedding $\rho(t)z_a$ with $z_b$, and $\mathcal{L}_{\text{pred}}$ the decoded transported embedding $\hat x_b=g_\psi(\rho(t)z_a)$ with $x_b$. The annealed model (c) instead undoes a guessed pose $u$ with a built-in warp, assigns the un-warped view one energy per class, and descends on $u$ through learned landscapes from wide to narrow. In training, $u$ is a perturbed un-warp $\tilde u$.}
+  \caption{\textbf{Equivariant latent transport in the linear model.} Whatever transformation $t_{ab}$ an object undergoes between views $x_a$ and $x_b$, the change between its latent encodings $z_a$ and $z_b$ follows a shared linear matrix operator $\rho(t_{ab})$. Colours mark the encoder $f_\theta$ (blue), decoder $g_\psi$ (orange), group action $\rho(t)$ (violet), and training losses (red): $\mathcal{L}_{\text{auto}}$ reconstructs $x_a$ from $z_a$, $\mathcal{L}_{\text{trans}}$ aligns $\rho(t_{ab})z_a$ with $z_b$, and $\mathcal{L}_{\text{pred}}$ reconstructs $x_b$ from the transported code $\rho(t_{ab})z_a$.}
   \label{fig:square}
 \end{figure*}

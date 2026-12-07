@@ -6,12 +6,11 @@
   \node (xp) at (3.3,2.4) {\normalsize $x_b$};
   \node (z)  at (0,0) {\normalsize $z_a$};
   \node (zp) at (3.3,0) {\normalsize $\rho(t)z_a \approx z_b$};
-  \draw[world, line width=0.8pt] (x) -- (xp) node[midway, above, lbl] {pixel-level transform $t_{ab}$};
-  \draw[flow, enccol, line width=0.8pt] (x) -- (z) node[midway, right, text=blue!55!black] {\small $f_\theta$};
-  \draw[flow, enccol, line width=0.8pt] (xp) -- (3.3,0.25) node[midway, left, text=blue!55!black] {\small $f_\theta$};
-  \draw[flow, actcol, line width=0.8pt] (z) -- (zp.west) node[midway, above, text=violet!70!black] {\small $\rho(t)$}
-    node[midway, below, lbl] {linear, shared};
-  \node[loss, below=3pt] at (zp.south) {$\mathcal{L}_{\text{trans}}$};
+  \draw[world, line width=0.8pt] (x) -- (xp) node[midway, above, lbl] {$t_{ab}$};
+  \draw[flow, enccol, line width=0.8pt] (x) -- (z) node[pos=0.30, right, text=blue!55!black] {\small $f_\theta$};
+  \draw[flow, enccol, line width=0.8pt] (xp) -- (3.3,0.25) node[pos=0.28, left, text=blue!55!black] {\small $f_\theta$};
+  \draw[flow, actcol, line width=0.8pt] (z) -- (zp.west) node[midway, above, text=violet!70!black] {\small $\rho(t)$};
+  \node[loss] at (1.65,1.2) {$\mathcal{L}_{\text{trans}}$};
   % decoder arcs: mirrored, so the loss boxes and g_psi labels sit at equal heights
   \draw[deccol, dashed, line width=0.8pt] (z.west) to[out=180, in=-90] (-0.65,1.2);
   \draw[flow, deccol, dashed, line width=0.8pt] (-0.65,1.2) to[out=90, in=180] (x.west);

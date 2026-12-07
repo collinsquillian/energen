@@ -1,30 +1,26 @@
 \subsection{Experimental Setup}
 \label{sec:experiments}
 
-We evaluate all three model families across supervised and pose-restricted regimes (\Cref{tab:regimes}) over six benchmarks, selecting checkpoints strictly on in-span validation views across three random seeds ($\text{mean}\pm\text{s.d.}$).
-
-\begin{table*}[!htb]
+\begin{figure*}[t]
   \centering
-  \small
-  \setlength{\tabcolsep}{4.2pt}
-  \caption{\textbf{Supervision regimes across the three EBM families.} Out-of-distribution class labels are reserved strictly for oracle baselines.}
-  \label{tab:regimes}
-  \begin{tabular}{lcccccc}
-    \toprule
-    & \multicolumn{2}{c}{\textbf{Linear latent (\S\ref{sec:inference})}} & \multicolumn{2}{c}{\textbf{Annealed 2D (\S\ref{sec:annealed})}} & \multicolumn{2}{c}{\textbf{Volumetric 3D (\S\ref{sec:joint})}} \\
-    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
-    Information provided in training & Supervised & Less sup. & Supervised & Pose withheld & Extrap. & Fullpose \\
-    \midrule
-    Transformation group & \multicolumn{2}{c}{2D rotation $\mathrm{SO}(2)$} & \multicolumn{2}{c}{2D rot.\ + zoom + shift} & \multicolumn{2}{c}{3D tilt/rot.\ + zoom + shift} \\
-    Class labels & In-span views & $1{,}000$ upright & In-span views & In-span views & Tilt $\le 30^\circ$ & Tilt $\le 30^\circ$ \\
-    Absolute view pose & Given & Withheld & Given & Withheld & Tilt $\le 30^\circ$ & Tilt $\le 30^\circ$ \\
-    Relative pair change & Given & Inferred & \multicolumn{2}{c}{Not used} & In-span zoom/shift & Full zoom/shift \\
-    \bottomrule
-  \end{tabular}
+  \includegraphics[width=\linewidth]{fig_landscape}
+  \caption{\textbf{Sequential frequency smoothing repairs test-time energy descent on 2D rotation.} \textbf{a}, Classification accuracy on rotated MNIST across $[-180^\circ,180^\circ)$ ($\text{mean}\pm\text{s.d.}$, 3 seeds, shaded $[-60^\circ,60^\circ]$ training range). \textbf{b}, Unsmoothed energy $\Egy(x,t,r)$ of a $120^\circ$-rotated test view traps descent from $t=0$ in a nearby oscillatory valley (bottom: stopping histogram across $120^\circ$ views). \textbf{c}, Coarse-to-fine descent across Fourier-smoothed landscapes $\Egy^{\sigma}$ (\Cref{eq:blur}) guides \SMOOTHFOUND\% of trajectories to the global minimum near $-120^\circ$.}
+  \label{fig:descent}
+\end{figure*}
+
+We test out-of-distribution pose generalization by restricting class supervision to a narrow canonical training span while evaluating across the full transformation group (selecting checkpoints strictly on in-span validation views across three seeds, with OOD labels reserved exclusively for upper-bound oracles). Mirroring our three-stage progression, Stage I compares learned class prototypes against self-supervised exemplar matching under 2D rotation, Stage II compares pose-supervised score matching against pose-withheld training around $u=0$ under compound 2D warps, and Stage III restricts 3D class labels to near-upright views ($\text{tilt}\le30^\circ$) while learning 3D equivariance from unlabelled view pairs.
+
+\paragraph{Datasets and Transformation Spans.}
+Across 2D benchmarks, we evaluate grayscale digits and characters on MNIST \citep{lecun1998gradient}, Fashion-MNIST \citep{xiao2017fashion}, and KMNIST \citep{clanuwat2018kmnist} alongside natural RGB objects on CIFAR-10 \citep{krizhevsky2009cifar} (circularly masked and pre-smoothed so interpolation artifacts cannot leak orientation), and study resolution scaling from $32$ to $96\text{ px}$ on STL-10 photographs \citep{coates2011analysis}. Training views stay within $\pm60^\circ$ rotation and modest zoom and shift, whereas test sweeps span the full $\pm180^\circ$ circle and wide scale and translation ranges. For 3D $\mathrm{Sim}(3)$, we render held-out ModelNet10 shapes \citep{wu20153d} across the full $0^\circ$--$180^\circ$ tilt sphere alongside OOD zoom, shift, and simultaneous \emph{Joint OOD} perturbations.
+
+\paragraph{Baselines and Metrics.}
+Every EBM shares its backbone architecture with matched feed-forward PyTorch \citep{paszke2019pytorch} baselines: a standard classifier trained on the same restricted views (\emph{CNN, same views}), pose-regressing and contrastive SimCLR \citep{chen2020simple} variants, and an upper-bound \emph{all-pose CNN oracle} trained directly on OOD-transformed labels, comparing unpooled heads against spatially pooled ResNets \citep{he2016deep} on natural images. On 3D ModelNet10, we additionally benchmark pretrained OpenAI CLIP probes \citep{radford2021learning} and zero-shot and few-shot upright-prompted Anthropic Claude Haiku 5.5 and Opus 5.5 vision-language models. Alongside in-span and OOD accuracy, we track how accurately test-time optimization physically undoes the unseen transformation.
+
+\begin{table*}[b]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.4pt}
+  \caption{\textbf{Classification accuracy and transformation-undoing error across four 2D datasets ($\text{mean}\pm\text{s.d.}$, 3 seeds).} \emph{In} / \emph{Out}: label accuracy (\%) inside and outside training spans. $\Delta\theta_{\text{out}}$: OOD rotation-undoing error in degrees (mean slant-corrected tracking error in Stage I, median residual rotation after 4-DOF un-warping in Stage II).}
+  \label{tab:2d}
+  \resizebox{\textwidth}{!}{\input{tables/tab_2d_benchmarks}}
 \end{table*}
-
-\paragraph{Datasets and Spans.}
-At $32\times32$ pixels, we test MNIST \citep{lecun1998gradient}, Fashion-MNIST \citep{xiao2017fashion}, KMNIST \citep{clanuwat2018kmnist} ($55\text{k}/5\text{k}/10\text{k}$ train/val/test, circular aperture), and RGB CIFAR-10 \citep{krizhevsky2009cifar} ($45\text{k}/5\text{k}/10\text{k}$), pre-smoothed ($\sigma=0.5\text{ px}$, $2\times2$ supersampling) so sharpness never leaks pose. Natural-photo scaling uses STL-10 \citep{coates2011analysis} ($4.5\text{k}/0.5\text{k}/8\text{k}$) at $32$, $64$, and $96\text{ px}$. Training spans $\pm60^\circ$ rotation (plus $[1/1.3,1.3]$ zoom and $\pm3\text{ px}$ shift in annealed runs), while testing sweeps $[-180^\circ,180^\circ)$, zoom $[0.55,1.5]$, and shift $[-6,6]\text{ px}$. For 3D $\mathrm{Sim}(3)$, we render $65{,}536$-point meshes from ModelNet10 \citep{wu20153d} ($3{,}193$ train, $798$ unseen test objects) at $128\times128\text{ px}$, restricting labels to $\text{tilt}\le30^\circ$ with in-span zoom/shift and testing tilt $[0^\circ,180^\circ]$, zoom $[0.55,1.5]$, shift $[-6,6]\text{ px}$, and simultaneous \emph{Joint OOD}.
-
-\paragraph{Backbones, Baselines, and Pose Metrics.}
-All code uses PyTorch \citep{paszke2019pytorch}. Grayscale 2D models share a $2.77\text{M}$-parameter strided CNN, while CIFAR-10 and STL-10 compare unpooled dense heads (\emph{plain}, growing from $2.77\text{M}$ to $19.55\text{M}$ parameters at $96\text{ px}$) against spatially pooled \emph{ResNet} \citep{he2016deep} ($5.19\text{M}$ fixed). Matched feed-forward baselines cover in-span ERM (\emph{CNN, same views}), auxiliary pose regression (\emph{CNN + pose}), and an \emph{all-pose oracle} trained across all OOD test poses. In 3D $\mathrm{Sim}(3)$, our $3.17\text{M}$ Volumetric EBM is compared against CLIP \citep{radford2021learning} ViT-B/32 ($151\text{M}$) and ViT-L/14 ($428\text{M}$) zero-shot and linear probes, plus five $5.97\text{M}$ ResNet-18 baselines with 6-D pose heads (\emph{usual}, \emph{all-pose oracle}, \emph{pairs} with SimCLR \citep{chen2020simple}, \emph{spans} with upright teacher distillation, and \emph{fullpose}). Alongside classification accuracy, we quantify transformation undoing via slant-corrected rotation \emph{tracking error} $|(\hat t-\hat t_0)+\varphi|$ in Act I, median residual rotation $\Delta\theta_{\text{out}}$ after un-warping in Acts II--III, and OOD upright-cap recovery ($\text{tilt}\le30^\circ$), full \emph{6-DOF} recovery, and residual tilt/shift ($\Delta\theta$, $\Delta xy$) in Act IV.
