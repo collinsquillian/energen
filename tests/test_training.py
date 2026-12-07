@@ -178,7 +178,9 @@ def test_less_supervised_run_ends_with_one_validation_against_exemplars(official
     val, best = run.eval("val"), run.best()
     assert best["select_on"] == "last" and best["step"] == 20 and run.checkpoint("best").exists()
     assert (val[val.step == 20].groupby("readout").n.sum() == 240).all()
-    assert set(val.mirrored) <= {0, 1} and val.groupby("step").mirrored.nunique().max() == 1
+    # one direction a readout and step (eval.py decides it for each readout; after 20 steps the two need not agree:
+    # with other seeds, or other images, they do not)
+    assert set(val.mirrored) <= {0, 1} and val.groupby(["step", "readout"]).mirrored.nunique().max() == 1
     assert "change_slope" in run.metrics().columns
     saved = torch.load(run.checkpoint("last"))["model"]
     assert saved["change_rms"] > 0 and saved["unit"] > 0

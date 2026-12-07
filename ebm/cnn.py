@@ -46,7 +46,7 @@ from .annealed.eval import conditions
 from .annealed.losses import draw
 from .annealed.warp import OWNS, Uprights, Warp, left_over
 from .config import Config, resumable
-from .data import TAGS, Probe
+from .data import TAGS, Probe, warn_uncropped
 from .data.sources import image_channels, load_images
 from .model.nets import Encoder
 from .results.runs import Run, aggregate, in_range_accuracy
@@ -97,6 +97,7 @@ _resumable = resumable
 
 def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
     check(cfg)
+    warn_uncropped(cfg.data.crop, log)
     run = Run(cfg.run_dir)
     model = Classifier(cfg).to(device)                                       # first: its start depends on the seed alone
     on = cfg.cnn.train_on + (f", outside the spans: {cfg.cnn.outside}" if cfg.cnn.train_on == "inputs" else "")
@@ -154,7 +155,7 @@ def _train_annealed(cfg: Config, model: Classifier, run: Run, device, log) -> Ru
     a = cfg.annealed
     warp, inputs = training_warp(cfg, device), cfg.cnn.train_on == "inputs"
     sigma = levels(a, device)
-    images = Uprights(load_images(cfg.data, "train", device), cfg.data.smooth)
+    images = Uprights(load_images(cfg.data, "train", device), cfg.data.smooth, cfg.data.crop)
     optim = torch.optim.Adam(model.parameters(), a.lr)
     step, _ = _resume(cfg, run, model, optim, log, a.steps)
     pace, loss_sum, right, seen, pose_sum, shown, within = utils.Pace(step, a.steps), 0.0, 0, 0, 0.0, 0, 0
