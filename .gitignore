@@ -35,3 +35,8 @@ __pycache__/
 /results/report_2d/
 /results/geometry/
 /results/psychophysics/
+
+# pictures of the slides, made by writing/report/slides/build.sh from the report's figures and the runs
+/writing/report/slides/figures/*
+!/writing/report/slides/figures/.gitkeep
+/writing/report/slides/pages/
