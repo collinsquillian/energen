@@ -1,0 +1,41 @@
+# presenterm configuration for the PHYS 240 / NEURO 240 final presentation
+# Use with:  presenterm -c config.yaml slides.md   (the ./present.sh script does this)
+# Docs: https://mfontanini.github.io/presenterm/
+
+defaults:
+  # Base theme. slides.md layers a white `theme.override` on top of this in its
+  # front matter, so the look travels with the deck.
+  theme: light
+  # Terminal.app can't show inline images; iTerm2 / kitty / WezTerm can.
+  # "auto" picks the best protocol the terminal supports and falls back to
+  # ascii-blocks (blocky) elsewhere. Force one if auto guesses wrong.
+  image_protocol: auto
+
+# Live code. The live slides run when Ctrl+E is pressed on them; nothing runs on
+# its own. This file enables it only for this deck (it is not the global presenterm
+# config), so other people's decks stay as safe as before.
+#
+# Python blocks run with energen's interpreter through demo/python.sh, not with the
+# `python` on PATH: they import the report's package (`ebm`) and load its trained
+# weights from ../energen/experiments/cluster. Commands run in the deck's folder, and
+# `$pwd` is the temporary folder presenterm writes the block to. The blocks are `+pty`:
+# presenterm shows the terminal they draw on, so their output moves on the slide.
+snippet:
+  exec:
+    enable: true
+    custom:
+      python:
+        filename: snippet.py
+        # A line that starts with this is run but not shown (the imports).
+        hidden_line_prefix: "/// "
+        commands:
+          - ["bash", "demo/python.sh", "$pwd/snippet.py"]
+
+# Speaker notes: the deck always publishes them, so a second window started with
+# ./notes.sh follows the slides and shows the notes (see gettingstarted.md).
+speaker_notes:
+  always_publish: true
+  # The events go to demo/flow.py first (present.sh starts it): it plays the sphere of the geometry
+  # slide while that slide is shown, and passes every event on to the notes window (./notes.sh).
+  publish_address: "127.0.0.1:59417"
+  listen_address: "127.0.0.1:59418"

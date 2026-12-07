@@ -28,61 +28,51 @@
   % 128x128 RGB view tilted out of plane, zoomed and shifted
   \draw[fill=white, line width=0.5pt] (-0.33,0.27) rectangle (0.33,0.93);
   \begin{scope}[shift={(0.04,0.57)}, scale=0.95]\mugabove{115}\end{scope}
-  \node[above=0pt] at (0,0.93) {\footnotesize $x$};
+  \node[above=0pt] at (0,0.95) {\footnotesize $x$};
   % ResNet encoder -> 8x8x8 voxel field V
-  \node[enc] (e) at (0.95,0.6) {$f_\theta$};
-  \draw[flow] (0.36,0.6) -- (e);
-  \begin{scope}[shift={(1.75,0.55)}]\voxcube{teal}\end{scope}
-  \node[above=0pt] at (1.56,1.03) {\scriptsize $V\!\in\!\mathbb{R}^{C\times 8^3}$};
-  \draw[flow] (e) -- (1.45,0.6);
-  % Trilinear Sim(3) warp W_g with g = (R, s, u)
-  \begin{scope}[shift={(2.82,0.6)}]
-    \draw[fill=violet!10, actcol, line width=0.55pt, rounded corners=2pt] (-0.34,-0.31) rectangle (0.34,0.31);
-    \node[text=violet!75!black] at (0,0) {\footnotesize $W_g$};
-  \end{scope}
-  \node[above=0pt, text=violet!70!black] (rho) at (2.94,0.93) {\scriptsize $g{=}(R,s,u)$};
-  \draw[flow] (2.15,0.6) -- (2.46,0.6);
-  \begin{scope}[shift={(3.72,0.55)}]\voxcube{violet}\end{scope}
-  \node[below=0pt] at (3.78,0.22) {\footnotesize $W_g V$};
-  \draw[flow] (3.18,0.6) -- (3.42,0.6);
-  % C_12 heading-invariant cylindrical energy head conditioned on noise scale tau
-  \node[enc, minimum width=0.68cm] (h) at (4.72,0.6) {\scriptsize $h_\theta^{C_{12}}$};
-  \draw[flow] (4.12,0.6) -- (h);
-  \node[lbl] (k) at (4.72,1.55) {noise $\tau_k$};
+  \node[enc] (e) at (1.00,0.60) {$f_\theta$};
+  \draw[flow] (0.36,0.60) -- (e);
+  \begin{scope}[shift={(1.82,0.53)}]\voxcube{teal}\end{scope}
+  \node[above=0pt, text=teal!60!black] at (1.90,0.95) {\footnotesize $V$};
+  \draw[flow] (e) -- (1.53,0.60);
+  % Trilinear Sim(3) warp W_g (text only, matching Figure 1)
+  \node[inner sep=2.5pt, text=violet!75!black] (wg) at (2.86,0.60) {\footnotesize $W_g$};
+  \draw[flow, actcol] (2.27,0.60) -- (wg.west);
+  \begin{scope}[shift={(3.74,0.53)}]\voxcube{violet}\end{scope}
+  \node[below=0pt, text=violet!75!black] at (3.82,0.23) {\footnotesize $W_g V$};
+  \draw[flow, actcol] (wg.east) -- (3.45,0.60);
+  % C_12 cylindrical energy head conditioned on smoothing scale tau_k
+  \node[enc] (h) at (4.82,0.60) {$h_\theta$};
+  \draw[flow] (4.19,0.60) -- (h);
+  \node[lbl] (k) at (4.82,1.38) {$\tau_k$};
   \draw[flow, black!50] (k) -- (h);
   % Class energies
-  \draw[line width=0.4pt, black!60] (5.54,1.0) -- (5.54,0.2);
+  \draw[line width=0.4pt, black!60] (5.54,0.98) -- (5.54,0.22);
   \foreach \i/\l/\c in {0/0.34/black!30, 1/0.24/black!30, 2/0.08/blue!55!black, 3/0.30/black!30, 4/0.20/black!30}
-    \fill[\c] (5.54,{0.98-0.16*\i}) rectangle ++(\l,-0.1);
-  \draw[flow] (h) -- (5.48,0.6);
-  \node[below=0pt] at (5.96,0.2) {\footnotesize $\hat y=\arg\min_c E_\theta$};
+    \fill[\c] (5.54,{0.96-0.16*\i}) rectangle ++(\l,-0.10);
+  \draw[flow] (h) -- (5.48,0.60);
+  \node[below=0pt] at (5.84,0.17) {\scriptsize $\hat y=\arg\min_c E_\theta$};
   % Free energy F_theta(x, g, tau_k)
-  \node[fe] (F) at (7.62,0.6) {\footnotesize $F_\theta(x,g,\tau_k)$};
-  \draw[flow] (5.94,0.6) -- (F) node[midway, above=1pt, lbl] {soft min};
+  \node[fe] (F) at (7.32,0.60) {\footnotesize $F_\theta(x,g,\tau_k)$};
+  \draw[flow] (5.96,0.60) -- (F);
   % 6-DOF Lie-algebra descent on g = (R, s, u)
-  \draw[upd] (F.south) -- (7.62,-0.62) -- (2.82,-0.62) -- (2.82,0.27);
-  \node[fill=white, inner sep=1.5pt, text=violet!70!black] at (5.22,-0.62)
-    {\footnotesize $g \leftarrow \exp\!\big({-\eta_k}\,\partial_g F_\theta(x,g,\tau_k)\big)\circ g$};
-  \node[lbl] at (5.22,-1.0) {annealed 6-DOF descent over $\mathrm{SO}(3)\times\mathbb{R}_+\times\mathbb{R}^2$};
-  % Equivariance & reconstruction pair losses through decoder + InfoNCE
-  \node[dec, shape border rotate=270] (d) at (2.82,1.95) {$g_\psi$};
-  \draw[flow, rounded corners=3pt] (3.78,1.02) -- (3.78,1.95) -- (d);
-  \node[loss] (lpair) at (0.95,1.95) {$\mathcal{L}_{\text{nce}},\,\mathcal{L}_{\text{trans}},\,\mathcal{L}_{\text{pred}}$};
+  \draw[upd] (F.south) -- (7.32,-0.58) -- (2.86,-0.58) -- (wg.south);
+  \node[fill=white, inner sep=1.8pt, text=violet!70!black] at (5.09,-0.58)
+    {\scriptsize $g \leftarrow \exp\!\big({-\eta_k}\,\partial_g F_\theta(x,g,\tau_k)\big)\circ g$};
+  % Equivariance & reconstruction pair loss through decoder
+  \node[dec, shape border rotate=270] (d) at (2.86,1.66) {$g_\psi$};
+  \draw[flow, rounded corners=3pt] (3.82,0.96) -- (3.82,1.66) -- (d);
+  \node[loss] (lpair) at (1.84,1.66) {$\mathcal{L}_{\text{pair}}$};
   \draw[flow] (d) -- (lpair);
-  \node[lbl, above=0pt] at (lpair.north) {paired view $x_b$};
-  % Energy losses: cls + distill, resting-pose rank, denoising score matching
-  \node[loss] (lc) at (5.80,1.55) {$\mathcal{L}_{\text{cls}},\,\mathcal{L}_{\text{distill}}$};
-  \draw[cmp] (lc) -- (5.80,1.03);
-  \node[lbl, right=0pt] at (lc.east) {upright $y$};
-  \node[loss] (lf) at (9.02,0.6) {$\mathcal{L}_{\text{rank}}$};
+  % Energy losses: upright class loss, resting-pose rank, denoising score matching
+  \node[loss] (lc) at (5.72,1.52) {$\mathcal{L}_{\text{cls}}$};
+  \draw[cmp] (lc) -- (5.72,1.02);
+  \node[loss] (lf) at (8.84,0.60) {$\mathcal{L}_{\text{rank}}$};
   \draw[cmp] (F) -- (lf);
-  \node[lbl, above=0pt] at (lf.north) {far $g^{-}$};
-  \node[loss] (ls) at (9.02,-0.3) {$\mathcal{L}_{\text{slope}}$};
-  \draw[cmp] (7.62,-0.3) -- (ls);
-  \node[lbl, below=0pt] at (ls.south) {noise $\xi \in \mathfrak{sim}(3)$};
+  \node[loss] (ls) at (8.84,-0.16) {$\mathcal{L}_{\text{slope}}$};
+  \draw[cmp] (7.32,-0.16) -- (ls);
   % ---- multi-start canonicalization on S^2 ----
-  \node[lbl] at (10.8,2.2) {6-start canonicalization};
-  \begin{scope}[shift={(10.8,0.62)}, scale=1.18]
+  \begin{scope}[shift={(11.45,0.60)}, scale=1.14]
     \draw[line width=0.5pt, black!60, fill=black!3] (0,0) circle (1);
     \begin{scope}
       \clip (0,0) circle (1);
@@ -112,7 +102,5 @@
     \draw[line width=0.5pt, red!60!black] (b4) circle (0.075);
     \node[right=1pt, text=red!60!black] at (b4.east) {$g^{-}$};
   \end{scope}
-  \node[lbl, anchor=west] at (11.5,1.72) {upright};
-  \node[lbl, anchor=east] at (10.17,1.72) {$30^\circ$};
-  \node[lbl] at (10.85,-0.92) {object axis after $g$};
+  \node[lbl, anchor=east] at (10.86,1.66) {$30^\circ$};
 \end{tikzpicture}

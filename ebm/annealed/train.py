@@ -15,6 +15,7 @@ import torch
 from .. import utils
 from ..config import Config, resumable
 from ..data.sources import image_channels, load_images, stratified_sample
+from ..data.transforms import warn_uncropped
 from ..results.runs import Run
 from .energy import Net, levels, network
 from .eval import evaluate, summary
@@ -44,7 +45,7 @@ def probe_images(cfg: Config, split: str, device: torch.device) -> Uprights:
     if cfg.annealed.eval_images < len(images):
         keep = stratified_sample(images.y.cpu(), cfg.annealed.eval_images, utils.generator(cfg.data.split_seed, 3)).to(device)
         images.x, images.y = images.x[keep], images.y[keep]
-    return Uprights(images, cfg.data.smooth)
+    return Uprights(images, cfg.data.smooth, cfg.data.crop)
 
 
 _resumable = resumable
@@ -53,7 +54,8 @@ _resumable = resumable
 def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
     a, run = cfg.annealed, Run(cfg.run_dir)
     net, warp, sigma = build(cfg, device)                                     # the network first: its start depends on the seed alone
-    images = Uprights(load_images(cfg.data, "train", device), cfg.data.smooth)
+    warn_uncropped(cfg.data.crop, log)
+    images = Uprights(load_images(cfg.data, "train", device), cfg.data.smooth, cfg.data.crop)
     optim = torch.optim.Adam(net.parameters(), a.lr)
 
     step = 0

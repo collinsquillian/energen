@@ -45,6 +45,14 @@ class DataConfig:
     root: str = "./data"
     canvas: int = 32                  # 28x28 images are zero-padded to canvas x canvas; larger ones (stl10: 96x96) are reduced to it
     mask: str = "circular"            # circular | none; the same disc on every view
+    # disc: the upright image is cut to the inscribed disc before any change is applied to it (after the
+    # smoothing; the edge fades over two pixels, data.transforms.disc_crop). Without it (none: every run before 2026-12-06) a view that is zoomed out or shifted shows the
+    # edge of the square image inside the disc, a straight line whose slant gives the rotation away. On images
+    # with an empty background (MNIST, FashionMNIST, KMNIST) the edge cannot be seen; a photograph (CIFAR-10,
+    # STL-10) fills its square, and three in four training poses of the annealed model showed it. A file that
+    # does not name the field is a run from before it and is read as none (from_dict), so that it is evaluated
+    # on views drawn as it was trained; a training with none says so in its log.
+    crop: str = "disc"                # disc | none
     # A view is drawn from the upright image smoothed by `smooth` pixels, each pixel the mean
     # of samples x samples points. Without both, only rotated views are blurred and
     # sharpness tells the model the angle.
@@ -66,6 +74,7 @@ class DataConfig:
         for key in ("train_states", "eval_states"):
             if key in raw:
                 raw[key] = {kind: StateSpec(**spec) for kind, spec in raw[key].items()}
+        raw.setdefault("crop", "none")    # written before the field was there: the upright images were left square
         return cls(**raw)             # an unknown key is a typo: let it raise
 
 
@@ -535,6 +544,8 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             cfg.pop(section, None)
     if "train" in cfg and not epochs:
         cfg["train"].pop("epochs", None)
+    if "data" in cfg and cfg["data"].get("crop", "none") == "none":   # runs from before the upright image could be cut to the disc
+        cfg["data"].pop("crop", None)
     if "annealed" in cfg:
         a = cfg["annealed"]
         if not a.get("reach") and not a.get("cap"):       # runs from before `reach` replaced `cap` hold cap: 0

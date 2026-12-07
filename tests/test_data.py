@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import math
 import re
 from pathlib import Path
@@ -8,8 +9,8 @@ import pytest
 import torch
 
 from conftest import devices, rotation_set, sampler, synthetic
-from ebm.config import Config, DataConfig, StateSpec
-from ebm.data import EXTRAP, INTERP, SEEN, Rotation, StateSet, build_data, disc_mask, load_images, render
+from ebm.config import Config, DataConfig, StateSpec, resumable, same_run
+from ebm.data import EXTRAP, INTERP, SEEN, Rotation, StateSet, build_data, disc_crop, disc_mask, load_images, render
 from ebm.data.sources import stratified_sample
 from ebm.utils import generator
 
@@ -378,3 +379,48 @@ def test_fetch_runs_as_a_script_without_the_package():
     out = subprocess.run([sys.executable, "-I", str(ROOT / "ebm/fetch.py"), "--help"],
                          capture_output=True, text=True, check=True).stdout
     assert "kmnist" in out and "fashion_mnist" in out and "cifar10" in out and "stl10" in out
+
+
+# --- the upright image is cut to the disc before it is changed ----------------
+
+def test_the_crop_cuts_the_upright_image_before_it_is_turned():
+    x, disc, crop = torch.full((4, 1, 32, 32), 255, dtype=torch.uint8), disc_mask(32), disc_crop(32)
+    assert (crop * (1 - disc)).max() == 0 and crop.max() == 1 and 0.85 < crop.sum() / disc.sum() < 0.9
+    still = at(x, 0, crop=crop, samples=2, smooth=0.5)
+    assert (still * (1 - disc)).abs().max() < 0.1          # a pixel past the rim is the mean of 2 x 2 points near it
+    assert (still - crop).abs().max() < 0.1 and (still - crop).abs().mean() < 0.02
+    assert at(x, 0, samples=2, smooth=0.5).mean() > 0.95   # left square, the corners are still there
+    # turned, a disc is the same picture; a square is not
+    assert (at(x, 45, crop=crop, samples=2) - at(x, 0, crop=crop, samples=2)).abs().mean() < 0.004
+    assert (at(x, 45, samples=2) - at(x, 0, samples=2)).abs().mean() > 0.03
+
+
+def test_build_data_takes_the_crop_from_the_config(official):
+    cfg = small_config(crop="none")                        # a run from before the field
+    assert build_data(cfg).train.renderer.crop is None
+    cfg = small_config()
+    data = build_data(cfg)
+    assert torch.equal(data.train.renderer.crop, disc_crop(cfg.data.canvas))
+    assert all(probe.renderer is data.train.renderer for probe in data.probes.values())
+    cfg.data.crop = "square"
+    with pytest.raises(ValueError, match="crop"):
+        build_data(cfg)
+
+
+def test_every_config_that_draws_views_of_images_cuts_them_to_the_disc():
+    """A run started from configs/ never shows the edge of the square; only a run from before loads without the crop."""
+    for path in sorted((ROOT / "configs").glob("*.yaml")):
+        cfg = Config.from_yaml(path)
+        if cfg.family in ("linear", "annealed") or (cfg.family == "cnn" and cfg.data.dataset != "modelnet10"):
+            assert cfg.data.crop == "disc", path.name
+
+
+def test_a_run_from_before_the_crop_is_the_run_of_a_config_without_it_only():
+    for name in ("annealed_supervised_cifar", "linear_supervised", "cnn_annealed_views", "cnn_linear_views"):
+        new = Config.from_yaml(ROOT / f"configs/{name}.yaml").to_dict()
+        old = copy.deepcopy(new)
+        del old["data"]["crop"]                            # as its config.yaml was written
+        assert not same_run(old, new), name                # relaunched, it is trained again
+        new["data"]["crop"] = "none"
+        assert same_run(old, new) and "crop" not in resumable(new)["data"], name
+        assert DataConfig.from_dict(old["data"]).crop == "none"     # and it is evaluated on views drawn as it was trained

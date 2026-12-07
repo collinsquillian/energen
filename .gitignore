@@ -30,3 +30,13 @@ __pycache__/
 
 # measurements of the saved runs for the interim report (writing/interim/measure.py), large and rebuilt from experiments/
 /results/interim/
+
+# measurements of the saved runs for the final report (writing/report/rebuild.sh), rebuilt from experiments/
+/results/report_2d/
+/results/geometry/
+/results/psychophysics/
+
+# pictures of the slides, made by writing/report/slides/build.sh from the report's figures and the runs
+/writing/report/slides/figures/*
+!/writing/report/slides/figures/.gitkeep
+/writing/report/slides/pages/

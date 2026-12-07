@@ -19,7 +19,7 @@ import torch.nn.functional as F
 
 from ..config import AnnealedConfig, DataConfig
 from ..data.sources import BaseImages
-from ..data.transforms import disc_mask, gaussian_smooth
+from ..data.transforms import CROPS, disc_crop, disc_mask, gaussian_smooth
 
 DEG = math.pi / 180
 OWNS = {"rotation": [0], "zoom": [1], "shift": [2, 3]}        # the parameters a kind of change owns
@@ -142,10 +142,19 @@ class Warp:
 
 
 class Uprights:
-    """Upright images of one split on the device, smoothed as every view of the package is."""
+    """Upright images of one split on the device, smoothed as every view of the package is.
 
-    def __init__(self, images: BaseImages, smooth: float):
+    With `crop` = disc (`data.crop`) they are cut to the inscribed disc here (`disc_crop`: its edge fades over two pixels), before any pose is applied to
+    them: a view that is zoomed out or shifted then shows a smaller or a moved disc, never the straight edge
+    of the square, whose slant would give the rotation away.
+    """
+
+    def __init__(self, images: BaseImages, smooth: float, crop: str = "none"):
+        if crop not in CROPS:
+            raise ValueError(f"crop must be one of {CROPS}, got {crop!r}")
         self.x = gaussian_smooth(images.x.float() / 255, smooth) if smooth > 0 else images.x.float() / 255
+        if crop == "disc":
+            self.x = self.x * disc_crop(self.x.shape[-1], self.x.device)
         self.y = images.y
 
     def __len__(self) -> int:

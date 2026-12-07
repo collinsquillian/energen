@@ -1,7 +1,9 @@
-% Figure 2, a figure of one column (TikZ). Input from sections/03_method.tex before the "Recognition as Energy Minimization" paragraph; needs the styles loaded by fig1_square.tex.
-\begin{figure}[t]
+% Single-column mug energy landscape (TikZ), placed at bottom right of page 2.
+\input{figures/fig1_styles}
+\begin{figure}[!b]
   \centering
-  \input{figures/fig3_landscape.tikz}
-  \caption{Energy of an image $x$ of a rotated mug. Each reference $r$ gives one curve over the rotation $t$. The images show $x$ after $t$ is applied. The lowest minimum gives $(\hat r,\hat t)$.}
+  \resizebox{0.97\columnwidth}{!}{\input{figures/fig3_landscape.tikz}}
+  \vspace{-3pt}
+  \caption{\textbf{Joint inference of class and pose.} On a $+135^\circ$-rotated mug $x$, reading out at $t=0$ picks the wrong class ($c_{\text{bag}}$, dashed grey), whose handle-on-top minimum at $-45^\circ$ is only a partial match. Minimizing $\Egy(x,t,c_y)$ jointly over $(y,t)$ crosses below $c_{\text{bag}}$ to recover $(\hat y=\text{mug},\,\hat t=-135^\circ)$.}
   \label{fig:landscape}
 \end{figure}

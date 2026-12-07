@@ -15,7 +15,7 @@ from ebm.annealed import (Net, Uprights, Warp, any_class, conditions, descend, d
                           left_over, levels, slope, summary, toward, training_losses)
 from ebm.cli import main
 from ebm.config import AnnealedConfig, Config, DataConfig, WarpKind
-from ebm.data import BaseImages, Renderer, Rotation, disc_mask
+from ebm.data import BaseImages, Renderer, Rotation, disc_crop, disc_mask
 from ebm.results import Run, find_runs
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -409,3 +409,77 @@ def test_every_device_computes_the_same_losses(device):
         out = training_losses(net, warp, uprights(device=dev), cfg, sigma, 0, 0)
         return {k: out[k].item() for k in ("slope", "classify", "contrast", "hard")}
     assert losses(device) == pytest.approx(losses("cpu"), rel=1e-3, abs=1e-3)
+
+
+# --- the upright image is cut to the disc before it is changed ----------------
+
+def photographs(n: int = 6) -> BaseImages:
+    """Images that fill their square to the edge, as a photograph does."""
+    return BaseImages(torch.full((n, 1, 32, 32), 255, dtype=torch.uint8), torch.arange(n) % 10)
+
+
+def turned(images: Uprights, degrees: float, zoom: float = 1 / 1.3) -> torch.Tensor:
+    warp = Warp(three_kinds(), DataConfig(), "cpu")
+    q = torch.zeros(len(images.x), 5)
+    q[:, 0], q[:, 1] = degrees * DEG, math.log(zoom)
+    return warp.view(images.x, q)
+
+
+def test_cut_to_the_disc_an_upright_image_is_empty_outside_it_and_unchanged_inside():
+    whole, cut, disc = Uprights(photographs(), 0.5), Uprights(photographs(), 0.5, "disc"), disc_mask(32)
+    inside = disc_crop(32) == 1                            # all but the two pixels over which the edge fades
+    assert (cut.x * (1 - disc)).abs().max() == 0
+    assert torch.equal(cut.x * inside, whole.x * inside) and (cut.x <= whole.x).all()
+    assert 0.7 < inside.float().sum() / disc.sum() < 0.8   # at 32 pixels; 0.92 at 96
+    assert whole.x.min() > 0.5                             # left square, the corners are still there
+    assert torch.equal(cut.y, whole.y)
+
+
+def test_a_zoomed_out_view_shows_the_rotation_only_when_the_image_was_left_square():
+    """The edge of the square is a straight line in the view and turns with it; a disc looks the same at every angle."""
+    square, disc = Uprights(photographs(), 0.5), Uprights(photographs(), 0.5, "disc")
+    told = lambda images: (turned(images, 45) - turned(images, 0)).abs().mean().item()
+    assert told(square) > 0.03
+    assert told(disc) < 0.004
+    for degrees in (0, 20, 45, 150):                       # and the same picture is in view at every angle
+        assert turned(disc, degrees).sum().item() == pytest.approx(turned(disc, 0).sum().item(), rel=0.01)
+
+
+def test_a_shifted_view_of_a_disc_holds_the_same_whatever_the_rotation():
+    warp, images = Warp(three_kinds(), DataConfig(), "cpu"), Uprights(photographs(), 0.5, "disc")
+    q = torch.zeros(6, 5)
+    q[:, 0] = torch.tensor([0.0, 30, 60, 100, 150, -170]) * DEG
+    q[:, 1], q[:, 2], q[:, 3] = math.log(0.6), 0.15, -0.1  # small enough to stay in view whichever way the shift points
+    seen = warp.view(images.x, q).sum((1, 2, 3))
+    assert (seen / seen[0] - 1).abs().max() < 0.01
+
+
+def test_the_crop_must_be_one_the_package_knows():
+    with pytest.raises(ValueError, match="crop"):
+        Uprights(photographs(), 0.5, "square")
+
+
+def test_training_and_evaluation_draw_from_images_cut_as_the_config_says(official, tmp_path, monkeypatch):
+    import sys
+    module, made = sys.modules["ebm.annealed.train"], []
+    real = module.Uprights
+
+    def recording(images, smooth, crop="none"):
+        made.append(crop)
+        return real(images, smooth, crop)
+
+    monkeypatch.setattr(module, "Uprights", recording)
+    fit(tiny(tmp_path))
+    assert len(made) >= 2 and set(made) == {"disc"}        # the training images and those of the evaluation
+
+
+def test_a_training_that_leaves_the_images_square_says_so(official, tmp_path, caplog):
+    cfg = tiny(tmp_path / "square")
+    cfg.data.crop = "none"
+    with caplog.at_level(logging.WARNING, logger="test"):
+        fit(cfg)
+    assert "data.crop" in caplog.text
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="test"):
+        fit(tiny(tmp_path / "disc"))
+    assert "data.crop" not in caplog.text

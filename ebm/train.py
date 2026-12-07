@@ -17,7 +17,7 @@ import torch
 
 from . import utils
 from .config import Config, resumable
-from .data import build_data
+from .data import build_data, warn_uncropped
 from .eval import evaluate
 from .model import References, build_model, compute_losses, exemplars, prototypes
 from .results.runs import READOUTS, Run, aggregate, in_range_accuracy
@@ -41,6 +41,7 @@ def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
     if cfg.train.select_on not in READOUTS + ("last",):
         raise ValueError(f"train.select_on must be one of {READOUTS + ('last',)}, got {cfg.train.select_on!r}")
     run = Run(cfg.run_dir)
+    warn_uncropped(cfg.data.crop, log)
     data = build_data(cfg, device)
     model = build_model(cfg, int(data.train.images.y.max()) + 1).to(device)
     optim = torch.optim.Adam(model.parameters(), lr=cfg.train.lr)

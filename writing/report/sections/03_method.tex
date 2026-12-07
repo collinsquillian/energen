@@ -1,103 +1,107 @@
 \section{Methods}
 \label{sec:method}
 
-\input{figures/fig1_square}
-We cast visual recognition as invariant decision making over equivariant representations. Denoting the state of a transformed object by $\varphi$, we learn an energy $\Egy(x,\varphi,y)$ scoring how well class $y$ in state $\varphi$ explains view $x$, and infer $(\hat y,\hat\varphi) = \arg\min_{y,\varphi}\Egy(x,\varphi,y)$. We develop three progressive architectures (\Cref{tab:models}): a linear Lie-group latent model for 2D rotation (\Cref{sec:inference}), an annealed image-warp model for non-commuting 2D changes (\Cref{sec:annealed}), and a 3D volumetric $\mathrm{Sim}(3)$ latent model for depth rotations (\Cref{sec:joint}).
+We cast visual recognition as invariant decision making over equivariant representations. Rather than training a feed-forward network to erase pose variations, we make the pose $\varphi$ an explicit argument of a scalar energy $\Egy(x,\varphi,y)$ that measures how well class $y$ in pose $\varphi$ explains the observed image $x$. At test time, this allows the model to recover both a class label and the object's pose by solving $(\hat y,\hat\varphi)=\arg\min_{y,\varphi}\Egy(x,\varphi,y)$.
 
-\subsection{A Linear Latent Model}
+The key obstacle is that energies over realistic images are sharply non-convex in $\varphi$: fine spatial details create narrow local valleys that trap naive gradient descent. This is especially pronounced whenever an object starts far from upright. \Cref{fig:roadmap} lays out the three-stage rationale we develop to overcome this problem: Our starting point (\Cref{sec:inference}) is to minimize energy sequentially across spatial frequencies in a linear Lie-group latent space. We do this analytically by smoothing away high-frequency ripples and then restoring fine detail stage by stage. When multiple transformations such as rotation, zoom, and shift are joined, however, their generators no longer commute and frequency smoothing has no analytical solution. This raises a natural question: why not learn the smoothed energy landscapes instead? Du et al.\ \citep{du2024ired} train a coarse-to-fine family of landscapes via denoising score matching, an idea we first adapt for learning the parametrization of a 2D image warp function (\Cref{sec:annealed}). However, warp functions do not generalize to 3D objects that rotate in depth and occlude their own surfaces. Our combined model (\Cref{sec:joint}) therefore learns annealed landscapes for a structured equivariant embedding space (an $8\times8\times8$ volumetric latent operation equipped with exact 3D $\mathrm{Sim}(3)$ transport).
+
+\subsection{Linear Latent Smoothing}
 \label{sec:inference}
 
-\paragraph{Transformations as Linear Actions.}
-An encoder $f_\theta$ maps image $x$ to $z\in\R^D$, a shared matrix action $\rho(t)$ transports $z$, and a transposed-convolutional decoder $g_\psi$ regularizes training (\Cref{fig:square}) \citep{rao1999lie,hinton2011transforming}. Given two views $(x_a,x_b)$ of an object related by $t_{ab}$, we require:
+\input{figures/fig3_landscape}
+\input{figures/fig1_square}
+Our first model (\Cref{fig:square}) maps each image $x$ through a convolutional encoder $f_\theta$ to a latent vector $z\in\R^D$ on which 2D transformations act as a shared linear matrix $\rho(t)$, paired with a transposed-convolutional decoder $g_\psi$ \citep{rao1999lie,hinton2011transforming}. Whenever two views $(x_a,x_b)$ of the same object differ by a transformation $t_{ab}$, we require their encodings to satisfy an equivariance relation.
 \begin{equation}
-  f_\theta(x_b) \;=\; \rho(t_{ab})\, f_\theta(x_a),
+  f_\theta(x_b) = \rho(t_{ab})\, f_\theta(x_a)
   \qquad
-  \rho(t)=\exp\!\Big(\sum\nolimits_{i} t_i A_i\Big).
+  \rho(t)=\exp\!\Big(\sum\nolimits_{i} t_i A_i\Big)
   \label{eq:square}
 \end{equation}
-For 2D rotation by angle $t=\theta$ with skew-symmetric generator $A$, we fix $D=72$ coordinates: $8$ invariant coordinates and $64$ rotating in $2\times2$ planes at frequencies $m=1,\dots,8$ (four pairs per frequency). Three losses enforce \Cref{eq:square} without representation collapse:
+Here each $A_i\in\R^{D\times D}$ is a Lie-group generator, and the matrix exponential $\exp(t A)$ integrates these into a finite transformation by parameter $t$. For planar rotation by angle $t=\theta$, a single skew-symmetric generator $A$ suffices. By choosing orthogonal coordinates, $A$ decomposes into independent $2\times2$ rotation blocks turning at integer angular frequencies $m=1,\dots,8$: rotating the input image by $\theta$ turns a frequency-$m$ latent plane by angle $m\theta$. We set $D=72$ using $8$ stationary ($m=0$) coordinates and four $2\times2$ planes at each frequency $m=1,\dots,8$.
+
+Enforcing $\rho(t_{ab})z_a\approx z_b$ alone would admit a trivial collapse in which the encoder maps every image to zero. We prevent collapse without requiring class labels by combining three complementary loss terms (\Cref{fig:square}b).
 \begin{equation}
   \begin{gathered}
-  \mathcal{L}_{\text{trans}} = \big\lVert \rho(t_{ab})\,z_a-z_b\big\rVert^2,
+  \mathcal{L}_{\text{trans}} = \big\lVert \rho(t_{ab})\,z_a-z_b\big\rVert^2
   \\
-  \mathcal{L}_{\text{pred}} = \big\lVert g_\psi\big(\rho(t_{ab})\,z_a\big)-x_b\big\rVert^2, \quad
-  \mathcal{L}_{\text{auto}} = \big\lVert g_\psi(z_a)-x_a\big\rVert^2 .
+  \mathcal{L}_{\text{pred}} = \big\lVert g_\psi\big(\rho(t_{ab})\,z_a\big)-x_b\big\rVert^2 \quad
+  \mathcal{L}_{\text{auto}} = \big\lVert g_\psi(z_a)-x_a\big\rVert^2
   \end{gathered}
   \label{eq:square-losses}
 \end{equation}
+Here $\mathcal{L}_{\text{trans}}$ aligns transported codes in latent space, $\mathcal{L}_{\text{auto}}$ ensures $z_a$ retains full image content, and $\mathcal{L}_{\text{pred}}$ forces the rotated code $\rho(t_{ab})z_a$ to decode into the true transformed image $x_b$, obliging the encoder to distribute visual features faithfully across the rotating harmonic planes.
 
-\input{figures/fig3_landscape}
-\paragraph{Recognition and Closed-Form Fourier Smoothing.}
-Representing each known object or class by an upright reference $r\in\R^D$, we score candidate inverse transformations via:
+\paragraph{Repaired Descent with Analytical Frequency Smoothing.}
+Once the latent space is equivariant, each known class or upright object can be summarized by a canonical reference vector $r\in\R^D$. Given a rotated test image $x$ with encoding $z=f_\theta(x)$, we search for the inverse rotation $t$ that brings $\rho(t)z$ closest to $r$.
 \begin{equation}
-  \Egy(x,t,r) \;=\; \big\lVert \rho(t)\,f_\theta(x) - r \big\rVert^2 .
+  \Egy(x,t,r) = \big\lVert \rho(t)\,f_\theta(x) - r \big\rVert^2
   \label{eq:energy-generic}
 \end{equation}
-Minimizing $(\hat r,\hat t)=\arg\min_{r,t}\Egy(x,t,r)$ yields both the invariant class prediction and the canonicalizing rotation $\hat t$ (\Cref{fig:landscape}). Starting from $t^{(0)}=0$, we take bounded gradient steps ($\lVert t^{(k+1)}-t^{(k)}\rVert\le\Delta_{\max}$) for all references in parallel until energy descent halts, providing a measurable optimization trajectory comparable to human mental rotation \citep{shepard1971mental}. Because high-frequency coordinates ($m\le 8$) create spurious local minima far from $t^\star$, we smooth $\Egy$ under Gaussian perturbations $\mathcal{N}(t,\sigma^2)$, which admits an exact closed form:
+Minimizing $(\hat r,\hat t)=\arg\min_{r,t}\Egy(x,t,r)$ across all candidate references simultaneously identifies the class and recovers the inverse $\hat t$ (\Cref{fig:landscape}). While the harmonics ($m=8$) give the global minimum to high angular precision, they also create oscillatory valleys in the energy landscape that trap local gradient steps.
+
+Our observation is that these ripples can be smoothed away exactly. Rotations preserve length, so only the cross term $-2\,r^{\top}\rho(t)z$ depends on $t$, and on each frequency-$m$ plane it is a cosine in $mt$. Averaging the energy over Gaussian noise in the angle, $t+\sigma\varepsilon$ with $\varepsilon\sim\mathcal{N}(0,1)$, therefore only rescales each cosine.
 \begin{equation}
   \begin{gathered}
-  \Egy^{\sigma}(x,t,r)
-  \,=\, \lVert z\rVert^2 + \lVert r\rVert^2 - 2\,r^{\top}\rho(t)\,D_\sigma\,z,
+ \mathbb{E}_{\varepsilon}\big[\Egy(x,t+\sigma\varepsilon,r)\big]
+  = \lVert z\rVert^2 + \lVert r\rVert^2 - 2\,r^{\top}\rho(t)\,D_\sigma\,z
   \\
-  D_\sigma = \exp\!\Big(\tfrac{\sigma^2}{2}\sum\nolimits_i A_i^2\Big),\quad z=f_\theta(x).
+  D_\sigma = \mathbb{E}_{\varepsilon}\big[\rho(\sigma\varepsilon)\big] = \exp\!\Big(\tfrac{\sigma^2}{2}\sum\nolimits_i A_i^2\Big)
   \end{gathered}
   \label{eq:blur}
 \end{equation}
-Since $D_\sigma$ damps frequency $m$ by $e^{-\sigma^2m^2/2}$, descending from $\sigma=90^\circ$ by halvings down to $\sigma=0^\circ$ follows a single coarse valley first before refining alignment.
+Since $A^2=-m^2 I_2$ on a frequency-$m$ plane, $D_\sigma$ multiplies that plane by $e^{-\sigma^2 m^2/2}$: fast ripples are damped far more than slow ones, much like blurring an image. At $\sigma=90^\circ$ only the $m=1$ term survives, a single cosine with one basin, so descent from any starting angle heads toward the alignment. Halving $\sigma$ over six stages down to $\sigma=0^\circ$ brings back each next octave of frequencies, adding fine detail only once the estimate is already close.
 
-\paragraph{Supervised vs.\ Less-Supervised Regimes.}
-In the supervised regime, each class $y$ learns a prototype $c_y$ shaped over a full-circle candidate grid $\mathcal{C}$ with learned inverse temperature $\beta$ \citep{lecun2006tutorial}:
-\begin{equation}
-  \mathcal{L}_{\text{land}} \;=\; -\log
-  \frac{e^{-\beta\,\Egy(x,t^\star,c_y)}}{\sum_{(t,c)\in\mathcal{C}} e^{-\beta\,\Egy(x,t,c)}} .
-  \label{eq:land}
-\end{equation}
-In the \emph{less-supervised} regime, we withhold class labels, view poses, and pair angles during training: each pair infers $\hat t_{ab}=\arg\min_{t_j}\lVert g_\psi(\rho(t_j)z_a)-x_b\rVert^2$ rescaled to root-mean-square step unit $u$, without $\mathcal{L}_{\text{land}}$, and embeds $1{,}000$ upright exemplars afterward as references in \Cref{eq:energy-generic}.
+\paragraph{Self-Supervised Exemplars vs.\ Supervised Prototypes.}
+Because the losses in \Cref{eq:square-losses} only align view pairs, obtaining a class label at test time still requires upright reference vectors $r$ in \Cref{eq:energy-generic}. In our \emph{self-supervised} regime, representation training uses no class labels, view poses, or angles between view pairs: each pair $(x_a,x_b)$ estimates its own relative inverse $\hat t_{ab}=\arg\min_{t_j}\lVert g_\psi(\rho(t_j)z_a)-x_b\rVert^2$. Afterward, we encode $1{,}000$ upright exemplars as fixed references $r$ and read out the class of the lowest-energy exemplar $\hat r$. When class labels and in-span poses are available during training (\emph{supervised}), we add a landscape loss $\mathcal{L}_{\text{land}}$ that learns one prototype vector $c_y\in\R^D$ per class via cross-entropy.
+Minimizing $\mathcal{L}_{\text{land}}$ pulls down the energy of the true prototype $c_y$ at the true undoing angle $t^\star$ while pushing up competing prototypes and angles (\Cref{fig:landscape}).
 
-\subsection{An Annealed Model for Several Kinds of Change}
+\subsection{Learned Landscapes for Non-Commuting 2D Transformations}
 \label{sec:annealed}
 
-Joint 2D rotation, zoom, and shift do not commute, precluding commuting generators and closed-form Fourier smoothing. Following Du et al.\ \citep{du2024ired}, our second model (\Cref{fig:annealed-arch}) applies an explicit bilinear warp $W(u)$ \citep{kaba2023canonicalization} for $u=(\text{angle},\log\text{zoom},\text{shift}_x,\text{shift}_y)$ directly to view $x$ and learns $K=10$ smoothed energy landscapes:
+\input{figures/fig8_joint}
+
+Real-world transformationy may combine rotation, scaling (zoom), and 2D translation (shift). Unlike pure rotations, these operators do not commute. Because non-commuting generators cannot be simultaneously split into independent Fourier frequencies, there is no analytical closed form.
+
+If smoothed energy landscapes cannot be computed analytically, why not train a neural network to represent them directly? Du et al.\ \citep{du2024ired} showed that a sequence of $K$ coarse-to-fine energy landscapes can be learned via denoising score matching \citep{vincent2011connection}. Adapting this principle, our second model learns the parameters $u=(\theta,\log s,u_x,u_y)$  of a differentiable 2D warp function $W(u)$ applied directly to image $x$. We feed the un-warped image along with smoothing index $k\in\{1,\dots,K\}$ ($K=10$) into a classifier-energy network $h_\theta$.
 \begin{equation}
   \begin{gathered}
-  \Egy^{k}(x,u,c) \;=\; \big[h_\theta\big(W(u)\,x,\,k\big)\big]_c ,
+  \Egy^{k}(x,u,c) = \big[h_\theta\big(W(u)\,x,\,k\big)\big]_c
   \\
-  F_\theta^{k}(x,u) \;=\; -\log\sum\nolimits_{c} e^{-\Egy^{k}(x,u,c)} .
+  F_\theta^{k}(x,u) = -\log\sum\nolimits_{c} e^{-\Egy^{k}(x,u,c)}
   \end{gathered}
   \label{eq:annealed}
 \end{equation}
-Sampling level $k$ with width $\sigma_k$ ($\sigma_1>\dots>\sigma_K$) and Gaussian noise $\varepsilon\sim\mathcal{N}(0,I)$ around the true un-warp $u^\star$, denoising score matching \citep{vincent2011connection} supervises the pose gradient:
+Crucially, the soft-minimum free energy $F_\theta^{k}(x,u)$ marginalizes over all class hypotheses $c$: it is low whenever $W(u)x$ looks like a plausibly upright member of \emph{some} known class, allowing test-time pose descent on $F_\theta^k$ to proceed before class identity is known.
+
+To sculpt $F_\theta^{1},\dots,F_\theta^{K}$ into a smooth funnel around the true canonicalizing un-warp $u^\star$, we sample a noise scale $\sigma_k$ ($\sigma_1>\dots>\sigma_K$) and corrupt $u^\star$ with Gaussian noise $\varepsilon\sim\mathcal{N}(0,I)$ to form a perturbed pose $\tilde u = u^\star + \sigma_k\varepsilon$. Denoising score matching \citep{vincent2011connection} trains the pose gradient of $F_\theta^k$ at $\tilde u$ to point back toward $u^\star$.
 \begin{equation}
-  \mathcal{L}_{\text{slope}} \;=\; \big\lVert \partial_u F_\theta^{k}(x,\tilde u) - \varepsilon \big\rVert^2 ,
-  \qquad \tilde u = u^\star+\sigma_k\,\varepsilon ,
+  \mathcal{L}_{\text{slope}} = \big\lVert \partial_u F_\theta^{k}(x,\tilde u) - \varepsilon \big\rVert^2
+  \qquad \tilde u = u^\star+\sigma_k\,\varepsilon
   \label{eq:slope}
 \end{equation}
-supplemented by cross-entropy $\mathcal{L}_{\text{cls}}$ at $\tilde u$ and contrastive margin $\mathcal{L}_{\text{far}}$ against far/adversarial resting poses \citep{du2024ired}. At test time, we take three gradient steps per level from $k=1$ to $K$ starting from $u=0$ (or four $90^\circ$-spaced starts). In the \emph{pose-withheld} regime, we set $\tilde u=\sigma_k\varepsilon$ around near-upright training views without pose labels.
+Because $\tilde u - u^\star = \sigma_k\varepsilon$, descending along $-\sigma_k\partial_u F_\theta^{k}$ takes a restoring step directly toward $u^\star$: wide noise scales ($\sigma_1$) supervise long-range restoring slopes far from upright, whereas narrow scales ($\sigma_K$) carve a crisp minimum at $u^\star$. We pair $\mathcal{L}_{\text{slope}}$ with standard cross-entropy $\mathcal{L}_{\text{cls}}$ on $-\Egy^{k}(x,\tilde u,\cdot)$ and a contrastive margin loss $\mathcal{L}_{\text{rank}}$ that pushes up the free energy of far-away and adversarial resting poses \citep{du2024ired}. At test time, starting from $u=0$ (or four $90^\circ$-spaced rotation starts), we take three gradient steps $u\leftarrow u-\eta\sigma_k\partial_u F_\theta^k(x,u)$ at each level from $k=1$ to $K$ and read out $\hat y=\arg\min_c\Egy^K(x,\hat u,c)$. Remarkably, when training views are already roughly upright, setting $u^\star=0$ in \Cref{eq:slope} trains the full canonicalizer \emph{without any pose labels} (\emph{pose withheld}).
 
-\subsection{A Volumetric Latent Model for 3D \texorpdfstring{$\mathrm{Sim}(3)$}{Sim(3)}}
+\subsection{Annealed Landscapes in a 3D Volumetric Embedding Space}
 \label{sec:joint}
 
-\input{figures/fig8_joint}
-Out-of-plane 3D rotation exposes occluded surfaces absent from 2D pixels, so planar image warps cannot undo depth turns. Our third model (\Cref{fig:joint}) unites latent transport with learned annealed landscapes. A residual encoder $f_\theta$ \citep{he2016deep} maps a $128\times128$ RGB view once into an $8\times8\times8$ voxel grid $V\in\R^{C\times8^3}$ ($C=48$) with per-voxel group normalization. A 6-DOF hypothesis $g=(R,s,u)\in\mathrm{SO}(3)\times\R_+\times\R^2$ warps voxel coordinates $p\in[-1,1]^3$ trilinearly:
+Moving from flat 2D patterns to 3D objects exposes a fundamental limitation of pixel-space warping (\Cref{sec:annealed}): out-of-plane 3D rotation changes which surfaces are visible to the camera. Resampling the 2D image plane cannot hallucinate the occluded underside of a tilted monitor or chair. At the same time, applying Du et al.'s \citep{du2024ired} score-matching machinery directly to unstructured output vectors would forfeit exact 3D geometric equivariance.
+
+We resolve this tension by taking a different approach from Du et al.\ \citep{du2024ired}: rather than annealing in pixel or output space, we bring learned multi-scale energy landscapes back into an equivariant \emph{embedding space} (\Cref{fig:joint}). Specifically, a residual 2D--3D encoder $f_\theta$ \citep{he2016deep} lifts a single $128\times128$ image $x$ once into an $8\times8\times8$ volumetric feature grid $V\in\R^{C\times8^3}$ ($C=16$, widened to $C=32$ in \emph{wide}). Per-voxel group normalization standardizes feature statistics across channels so overall activation norm cannot leak tilt angle. Any 6-DOF similarity hypothesis $g=(R,s,u)\in\mathrm{SO}(3)\times\R_+\times\R^2$---combining 3D rotation $R$, isotropic scale $s$, and 2D viewport translation $u=(u_x,u_y)$---acts directly in latent 3D coordinates $p\in[-1,1]^3$ via differentiable trilinear resampling.
 \begin{equation}
-  (W_g V)(p) \;=\; V\!\Big(s^{-1} R^{\top}\big(p - [u_x,\,u_y,\,0]^{\top}\big)\Big).
+  (W_g V)(p) = V\!\Big(s^{-1} R^{\top}\big(p - [u_x,\,u_y,\,0]^{\top}\big)\Big)
   \label{eq:sim3-warp}
 \end{equation}
-Because upright 3D objects admit arbitrary horizontal compass headings about gravity $e_z$, a cyclic $C_{12}$ readout averages a shared 3D network over $M=12$ azimuths $\psi_m=2\pi m/M$ at smoothing scale $\tau$:
+Because $f_\theta(x)$ runs only once per image, evaluating candidate 3D poses requires only lightweight $8^3$ trilinear grid lookups.
+
+Unlike 2D digits, an upright 3D object has no single canonical compass heading: a chair remains upright however it spins horizontally around the vertical gravity axis $e_z$. To respect this physical quotient symmetry, we sample cylindrical shells around $e_z$ and average a shared 3D readout $h_\theta$ across $M=12$ evenly spaced azimuth rotations $\psi_m=2\pi m/M$ at smoothing scale $\tau$.
 \begin{equation}
   \begin{gathered}
-  \Egy^{\tau}(x,g,c) \;=\; \frac{1}{M}\sum_{m=1}^{M}\big[h_\theta\big(W_{R_z(\psi_m)} W_g f_\theta(x),\,\tau\big)\big]_c ,
+  \Egy^{\tau}(x,g,c) = \frac{1}{M}\sum_{m=1}^{M}\big[h_\theta\big(W_{R_z(\psi_m)} W_g f_\theta(x),\,\tau\big)\big]_c
   \\
-  F_\theta^{\tau}(x,g) \;=\; -\log\sum\nolimits_{c} e^{-\Egy^{\tau}(x,g,c)} .
+  F_\theta^{\tau}(x,g) = -\log\sum\nolimits_{c} e^{-\Egy^{\tau}(x,g,c)}
   \end{gathered}
   \label{eq:joint}
 \end{equation}
-Paired views enforce 3D equivariance via $\mathcal{L}_{\text{trans}}$, $\mathcal{L}_{\text{pred}}$, $\mathcal{L}_{\text{auto}}$ (\Cref{eq:square-losses}), and symmetric InfoNCE $\mathcal{L}_{\text{nce}}$ \citep{chen2020simple}. Log-uniform scales $\tau$ train 6-DOF score matching $\mathcal{L}_{\text{slope}}$ and non-upright resting-pose ranking $\mathcal{L}_{\text{rank}}$, while $\mathcal{L}_{\text{cls}}$ and optional upright logit distillation $\mathcal{L}_{\text{distill}}$ supervise class labels strictly on upright views ($\text{tilt}\le30^\circ$). At test time, six octahedral rotation starts descend across $K=10$ scales (three Lie-group steps per scale), returning both $\hat y$ and $\hat g$.
+This $C_{12}$ pooling makes $F_\theta^\tau$ invariant to horizontal compass spin while keeping it sharply selective for out-of-plane 3D tilt, scale, and shift.
 
-\begin{table*}[!t]
-  \centering
-  \small
-  \caption{\textbf{Progression of energy-based canonicalization architectures developed in this work.}}
-  \label{tab:models}
-  \resizebox{\textwidth}{!}{\input{tables/tab_models}}
-\end{table*}
+Training combines two ingredients (\Cref{fig:joint}). First, unlabelled view pairs $(x_a,x_b)$ of the same 3D shape with known relative $\mathrm{Sim}(3)$ change enforce latent 3D geometry via feature alignment $\mathcal{L}_{\text{trans}}$, cross-view decoding $\mathcal{L}_{\text{pred}}$, autoencoding $\mathcal{L}_{\text{auto}}$ (\Cref{eq:square-losses}), and symmetric pose InfoNCE $\mathcal{L}_{\text{nce}}$ \citep{chen2020simple}. Second, across log-uniform smoothing widths $\tau_1>\dots>\tau_K$ ($K=10$), 6-DOF denoising score matching $\mathcal{L}_{\text{slope}}$ supervises Lie-algebra pose gradients in $\mathfrak{so}(3)\oplus\R\oplus\R^2$, supplemented by a ranking margin $\mathcal{L}_{\text{rank}}$ on endpoints of multi-start descent that pushes non-upright resting valleys above the true upright basin. Crucially, class cross-entropy $\mathcal{L}_{\text{cls}}$ and optional upright teacher distillation $\mathcal{L}_{\text{distill}}$ are applied \emph{exclusively} to upright views ($\text{tilt}\le30^\circ$), while unlabelled paired views span $0^\circ$--$180^\circ$ tilts alongside either in-span zoom/shift (\emph{extrap}) or full-range zoom/shift (\emph{fullpose}). At test time, six octahedral rotation starts---covering the sphere within $55^\circ$ of every possible tilt---descend simultaneously in $\mathrm{Sim}(3)$ across $K=10$ scales (three Lie-group steps per scale), returning both the class prediction $\hat y$ and the recovered 6-DOF pose $\hat g$.

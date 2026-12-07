@@ -43,9 +43,8 @@
   \node[loss] (lc) at (4.6,1.55) {$\mathcal{L}_{\text{cls}}$};
   \draw[cmp] (lc) -- (4.6,1.03);
   \node[lbl, right=0pt] at (lc.east) {label $y$};
-  \node[loss] (lf) at (7.75,0.6) {$\mathcal{L}_{\text{far}}$};
+  \node[loss] (lf) at (7.75,0.6) {$\mathcal{L}_{\text{rank}}$};
   \draw[cmp] (F) -- (lf);
-  \node[lbl, above=0pt] at (lf.north) {far $\tilde u^{-}$};
   \node[loss] (ls) at (7.75,-0.3) {$\mathcal{L}_{\text{slope}}$};
   \draw[cmp] (6.35,-0.3) -- (ls);
   \node[lbl, below=0pt] at (ls.south) {noise $\varepsilon$};

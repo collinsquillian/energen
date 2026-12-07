@@ -5,51 +5,50 @@
   \pic at (0,-1.1) {image=-45};
   \node[above=0pt] at (0,1.43)  {\footnotesize $x_a$};
   \node[below=0pt] at (0,-1.43) {\footnotesize $x_b$};
-  \draw[world] (0,0.75) -- (0,-0.75)
-    node[midway, left=0pt, lbl, align=right] {changes\\by $t_{ab}$};
+  \draw[world] (-0.36,0.92) to[out=212, in=148]
+    node[midway, left=1pt, lbl] {$t_{ab}$} (-0.36,-0.92);
   % shared encoder
-  \node[enc] (e1) at (0.95,1.1)  {$f_\theta$};
-  \node[enc] (e2) at (0.95,-1.1) {$f_\theta$};
+  \node[enc] (e1) at (1.14,1.1)  {$f_\theta$};
+  \node[enc] (e2) at (1.14,-1.1) {$f_\theta$};
   \draw[flow] (0.36,1.1)  -- (e1);
   \draw[flow] (0.36,-1.1) -- (e2);
-  \node[lbl, below=1pt] at (e2.south) {shared};
   % codes and action
-  \pic at (1.75,1.1) {zvec=teal};
-  \node[above=0pt] at (1.75,1.5) {\footnotesize $z_a$};
-  \draw[flow] (e1) -- (1.64,1.1);
-  \begin{scope}[shift={(2.7,1.1)}]
+  \pic at (1.94,1.1) {zvec=teal};
+  \node[above=0pt] at (1.94,1.5) {\footnotesize $z_a$};
+  \draw[flow] (e1) -- (1.83,1.1);
+  \begin{scope}[shift={(2.84,1.1)}]
     \draw[fill=white, actcol, line width=0.5pt] (-0.33,-0.33) rectangle (0.33,0.33);
     \foreach \b in {0,1,2}
       \fill[violet!35] ({-0.33+0.22*\b},{0.33-0.22*\b}) rectangle ++(0.22,-0.22);
   \end{scope}
-  \node[above=0pt, text=violet!70!black] at (2.7,1.43) {\footnotesize $\rho(t)$};
-  \draw[flow] (1.86,1.1) -- (2.35,1.1);
-  \pic at (3.65,1.1) {zvec=violet};
-  \node[above=0pt] at (3.65,1.5) {\footnotesize $\rho(t)z_a$};
-  \draw[flow] (3.05,1.1) -- (3.54,1.1);
-  \pic at (3.65,-1.1) {zvec=teal};
-  \node[below=0pt] at (3.65,-1.5) {\footnotesize $z_b$};
-  \draw[flow] (e2) -- (3.54,-1.1);
+  \node[above=0pt, text=violet!70!black] at (2.84,1.43) {\footnotesize $\rho(t)$};
+  \draw[flow] (2.05,1.1) -- (2.49,1.1);
+  \pic at (3.76,1.1) {zvec=violet};
+  \node[above=0pt] at (3.76,1.5) {\footnotesize $\rho(t)z_a$};
+  \draw[flow] (3.19,1.1) -- (3.65,1.1);
+  \pic at (3.76,-1.1) {zvec=teal};
+  \node[below=0pt] at (3.76,-1.5) {\footnotesize $z_b$};
+  \draw[flow] (e2) -- (3.65,-1.1);
   % decoder and prediction
-  \node[dec] (d1) at (4.5,1.1) {$g_\psi$};
-  \draw[flow] (3.76,1.1) -- (d1);
-  \pic at (5.4,1.1) {image=-45};
-  \node[above=0pt] at (5.4,1.43) {\footnotesize $\hat x_b$};
-  \draw[flow] (d1) -- (5.04,1.1);
+  \node[dec] (d1) at (4.60,1.1) {$g_\psi$};
+  \draw[flow] (3.87,1.1) -- (d1);
+  \pic at (5.50,1.1) {image=-45};
+  \node[above=0pt] at (5.50,1.43) {\footnotesize $\hat x_b$};
+  \draw[flow] (d1) -- (5.14,1.1);
   % repeated copy of x_b, shown only as the target of L_pred, hence faded
-  \pic[opacity=0.4] at (5.4,-1.1) {image=-45};
-  \node[below=0pt] at (5.4,-1.43) {\footnotesize $x_b$};
-  % autoencoding branch
-  \node[dec, shape border rotate=270] (d0) at (1.75,0) {$g_\psi$};
-  \draw[flow] (1.75,0.7) -- (d0);
-  \node[loss] (la) at (0.85,0) {$\mathcal{L}_{\text{auto}}$};
-  \draw[flow] (d0) -- (la);
-  \draw[cmp] (la) -- (0.3,0.74);
+  \pic[opacity=0.4] at (5.50,-1.1) {image=-45};
+  \node[below=0pt] at (5.50,-1.43) {\footnotesize $x_b$};
+  % autoencoding branch (rectilinear mirror of top encoder row)
+  \node[dec, shape border rotate=270] (d0) at (1.14,0) {$g_\psi$};
+  \draw[flow] (1.94,0.68) |- (1.43,0);
+  \node[loss] (la) at (0,0) {$\mathcal{L}_{\text{auto}}$};
+  \draw[flow] (0.85,0) -- (la.east);
+  \draw[cmp] (la) -- (0,0.74);
   % losses
-  \node[loss] (lt) at (3.65,0) {$\mathcal{L}_{\text{trans}}$};
-  \draw[cmp] (3.65,0.66) -- (lt);
-  \draw[cmp] (lt) -- (3.65,-0.66);
-  \node[loss] (lp) at (5.4,0) {$\mathcal{L}_{\text{pred}}$};
-  \draw[cmp] (5.4,0.74) -- (lp);
-  \draw[cmp] (lp) -- (5.4,-0.74);
+  \node[loss] (lt) at (3.76,0) {$\mathcal{L}_{\text{trans}}$};
+  \draw[cmp] (3.76,0.66) -- (lt);
+  \draw[cmp] (lt) -- (3.76,-0.66);
+  \node[loss] (lp) at (5.50,0) {$\mathcal{L}_{\text{pred}}$};
+  \draw[cmp] (5.50,0.74) -- (lp);
+  \draw[cmp] (lp) -- (5.50,-0.74);
 \end{tikzpicture}

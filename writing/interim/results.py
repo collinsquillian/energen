@@ -12,6 +12,7 @@ numbers.txt (a longer list to check them against) next to this file. Reads
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import matplotlib
@@ -24,10 +25,11 @@ import pandas as pd
 from ebm.results import find_runs
 from ebm.results.plots import INK_2, MUTED, STYLE, WASH
 
-HERE = Path(__file__).parent
+HERE = Path(os.environ.get("RESULTS_OUT", Path(__file__).parent))   # the final report writes into its own folder
 CLUSTER = Path("experiments/cluster")
 LINEAR, ANNEALED = CLUSTER, CLUSTER
-PLAIN, LANDSCAPE, SEARCH = (Path("results/interim") / d for d in ("plain_descent", "landscape", "cnn_search"))
+MEASURED = Path(os.environ.get("MEASURE_OUT", "results/interim"))   # what measure.py wrote
+PLAIN, LANDSCAPE, SEARCH = (MEASURED / d for d in ("plain_descent", "landscape", "cnn_search"))
 MODEL, WITHOUT = "#2a78d6", "#c8443c"                   # the energy model, and the model without its smoothing or
                                                         # its descent; the baselines are in ink (validated as a pair)
 WIDTH = 7.0                                             # text width of the interim report, inches
@@ -35,7 +37,7 @@ LOOK = {**STYLE, "font.sans-serif": ["Helvetica", "Arial", "DejaVu Sans"], "font
         "axes.labelsize": 7, "xtick.labelsize": 6.5, "ytick.labelsize": 6.5, "legend.fontsize": 6.5}
 SETS = {"": "MNIST", "_fashion": "Fashion-MNIST", "_kmnist": "KMNIST", "_cifar": "CIFAR-10"}
 KINDS = {"rotation": "rotation (°)", "zoom": "zoom (factor)", "shift": "shift (pixels)"}
-EXAMPLES = Path("results/interim/examples/annealed_views.npz")    # test views of the evaluation, written by measure.py
+EXAMPLES = MEASURED / "examples/annealed_views.npz"    # test views of the evaluation, written by measure.py
 DIGIT = {"rotation": 4, "zoom": 2, "shift": 7}                    # the class of the test image shown above each panel
 SHOWN = {"rotation": ["rotation_-150", "rotation_150"], "zoom": ["zoom_0.55", "zoom_1.5"], "shift": ["shift_-6", "shift_6"]}
 

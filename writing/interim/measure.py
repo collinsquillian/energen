@@ -24,6 +24,7 @@ Writes into results/interim/ (read by results.py), nothing into the runs:
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -41,13 +42,15 @@ from ebm.model.inference import References, blur_schedule, descend
 from ebm.results import find_runs
 from ebm.train import references
 
-RUNS = Path.home() / "Downloads/linear"
-OUT = Path("results/interim")
+# The interim report measured the base runs of an earlier cluster pass; the final report measures experiments/cluster
+# (writing/report/rebuild.sh sets MEASURE_RUNS=experiments/cluster and MEASURE_OUT=results/report_2d).
+RUNS = Path(os.environ.get("MEASURE_RUNS", Path.home() / "Downloads/linear"))
+OUT = Path(os.environ.get("MEASURE_OUT", "results/interim"))
 TURN = 120.0                                            # rotation of the views of the landscape, degrees
 SHOWN = 60                                              # views whose own curves are kept
 IMAGES = {"linear_supervised": 2000, "linear_less_supervised": 500}
 CANDIDATES = 36                                         # rotations the CNN's search tries, evenly round the circle
-ANNEALED = Path.home() / "Downloads/annealed"
+ANNEALED = Path(os.environ.get("MEASURE_RUNS", Path.home() / "Downloads/annealed"))
 EXAMPLES = {"rotation": [-150, -75, 0, 75, 150], "zoom": [0.55, 0.7692307692307692, 1.0, 1.3, 1.5],
             "shift": [-6.0, -3.0, 0.0, 3.0, 6.0]}       # test values whose views Fig. 3 shows
 
