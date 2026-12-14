@@ -1,15 +1,6 @@
 % Volumetric Sim(3) latent EBM as an architecture, as on the slides: without the sphere of starts and the read-out of the
 % class that it carried until 2026-12-12.
 % Needs fig1_styles.tex. Same colours as Figure 1: blue networks, orange decoder, violet transformation, red losses.
-\def\mugabove#1{%
-  \begin{scope}[rotate=#1, scale=0.72]
-    \draw[blue!55!black, line width=1.1pt, line cap=butt]
-      (0.07,0.11) .. controls (0.33,0.15) and (0.33,-0.19) .. (0.07,-0.13);
-    \fill[blue!55!black] (-0.25,0.17) -- (-0.25,-0.19) arc[start angle=180, end angle=360, x radius=0.17, y radius=0.07]
-      -- (0.09,0.17) arc[start angle=0, end angle=180, x radius=0.17, y radius=0.07] -- cycle;
-    \fill[blue!18] (-0.08,0.17) ellipse[x radius=0.135, y radius=0.045];
-  \end{scope}%
-}
 % Mini isometric 3D voxel grid (#1 = colour)
 \def\voxcube#1{%
   \begin{scope}[scale=0.25]
@@ -25,7 +16,7 @@
   % ---- architecture ----
   % 128x128 RGB view tilted out of plane, zoomed and shifted
   \draw[fill=white, line width=0.5pt] (-0.33,0.27) rectangle (0.33,0.93);
-  \begin{scope}[shift={(0.04,0.57)}, scale=0.95]\mugabove{115}\end{scope}
+  \begin{scope}[shift={(0.04,0.57)}, scale=0.95]\mugshape{115}\end{scope}
   \node[above=0pt] at (0,0.95) {\footnotesize $x$};
   % ResNet encoder -> 8x8x8 voxel field V
   \node[enc] (e) at (1.00,0.60) {$f_\theta$};

@@ -312,10 +312,10 @@ def _draw_mug_icon(
     cy: float,
     sz: float,
     angle_deg: float = 0.0,
-    col: str = ENC_EDGE,
+    col: str = "#00008c",
     box_edge: str = "#1a1a1a",
 ) -> None:
-    """Draw the paper's sharp-framed square view box with the dark-blue mug (matching fig1_styles.tex)."""
+    """Draw the paper's sharp-framed square view box with the dark-blue mug (exact match to \\mugshape in fig1_styles.tex)."""
     sq = Polygon(
         [(cx - sz, cy - sz), (cx + sz, cy - sz), (cx + sz, cy + sz), (cx - sz, cy + sz)],
         closed=True,
@@ -327,20 +327,32 @@ def _draw_mug_icon(
     ax.add_patch(sq)
     th = np.deg2rad(angle_deg)
     R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
+    # In fig1_styles.tex, the frame is [-0.33, 0.33]^2 and \mugshape uses scale=0.72.
+    s = 0.72 / 0.33
 
     def rot_pts(pts):
-        return (pts * sz) @ R.T + np.array([cx, cy])
+        return (pts * (s * sz)) @ R.T + np.array([cx, cy])
 
-    body = np.array([[-0.48, -0.44], [0.22, -0.44], [0.24, 0.38], [-0.50, 0.38]])
+    # Body with rounded bottom corners (radius 0.05)
+    a_br = np.linspace(0.0, -0.5 * np.pi, 10)
+    a_bl = np.linspace(-0.5 * np.pi, -np.pi, 10)
+    body = np.vstack([
+        np.array([[-0.25, 0.24], [0.09, 0.24]]),
+        np.stack([0.04 + 0.05 * np.cos(a_br), -0.19 + 0.05 * np.sin(a_br)], axis=1),
+        np.stack([-0.20 + 0.05 * np.cos(a_bl), -0.19 + 0.05 * np.sin(a_bl)], axis=1),
+    ])
     ax.add_patch(Polygon(rot_pts(body), closed=True, facecolor=col, edgecolor="none", zorder=5))
 
-    t_arc = np.linspace(-0.46 * np.pi, 0.46 * np.pi, 22)
-    handle = np.stack([0.22 + 0.29 * np.cos(t_arc), -0.03 + 0.26 * np.sin(t_arc)], axis=1)
+    # Cubic Bezier handle: (0.07,0.13) .. controls (0.33,0.17) and (0.33,-0.17) .. (0.07,-0.11)
+    u = np.linspace(0.0, 1.0, 24)[:, None]
+    p0, p1, p2, p3 = np.array([0.07, 0.13]), np.array([0.33, 0.17]), np.array([0.33, -0.17]), np.array([0.07, -0.11])
+    handle = ((1 - u) ** 3) * p0 + 3 * ((1 - u) ** 2) * u * p1 + 3 * (1 - u) * (u ** 2) * p2 + (u ** 3) * p3
     hp = rot_pts(handle)
-    ax.plot(hp[:, 0], hp[:, 1], color=col, lw=1.35, solid_capstyle="butt", zorder=5)
+    ax.plot(hp[:, 0], hp[:, 1], color=col, lw=1.1, solid_capstyle="butt", zorder=5)
 
-    rim = rot_pts(np.array([[-0.48, 0.27], [0.22, 0.27]]))
-    ax.plot(rim[:, 0], rim[:, 1], color="white", lw=0.6, solid_capstyle="butt", zorder=6)
+    # White rim line
+    rim = rot_pts(np.array([[-0.25, 0.17], [0.09, 0.17]]))
+    ax.plot(rim[:, 0], rim[:, 1], color="white", lw=0.45, solid_capstyle="butt", zorder=6)
 
 
 def _draw_trapezium(
@@ -369,23 +381,31 @@ def _draw_trapezium(
     ax.text(x_lbl, y_lbl, label, fontsize=7, color=INK, ha="center", va="center", zorder=6)
 
 
-PINK_EDGE = "#8e2c68"  # the transformed latent
+def _mix_white(rgb: tuple[float, float, float], pct: float) -> tuple[float, float, float]:
+    """Mix `pct` (0..1) of `rgb` with `1 - pct` white, matching TikZ `color!<pct*100>`."""
+    return tuple(pct * c + (1.0 - pct) for c in rgb)
 
 
-def _draw_zvec(ax, cx: float, cy: float, cell_w: float = 0.17, cell_h: float = 0.135, palette: str = "green") -> None:
-    """Draw a 5-cell latent vector column (green initial latent or pink processed latent)."""
-    if palette == "green":
-        fills = ["#5ab89e", "#a5dfd0", "#2f967b", "#c8ece2", "#76c8b2"]
-        ec = TEAL_EDGE
-    else:
-        fills = ["#d97fb3", "#f0c2dd", "#bd5190", "#f7dfee", "#e49dc6"]
-        ec = PINK_EDGE
+def _mix_black(rgb: tuple[float, float, float], pct: float) -> tuple[float, float, float]:
+    """Mix `pct` (0..1) of `rgb` with `1 - pct` black, matching TikZ `color!<pct*100>!black`."""
+    return tuple(pct * c for c in rgb)
+
+
+TEAL_RGB = (0.0, 0.5, 0.5)     # xcolor teal
+VIOLET_RGB = (0.5, 0.0, 0.5)   # xcolor violet
+
+
+def _draw_zvec(ax, cx: float, cy: float, cell_w: float = 0.17, cell_h: float = 0.135, palette: str = "teal") -> None:
+    """Draw a 5-cell latent vector column matching `zvec` in fig1_styles.tex (teal initial or violet transformed)."""
+    base = TEAL_RGB if palette in ("teal", "green") else VIOLET_RGB
+    shades = (0.55, 0.30, 0.70, 0.20, 0.45)
+    ec = _mix_black(base, 0.60)
     y_top = cy + 2.5 * cell_h
-    for i, fc in enumerate(fills):
+    for i, s in enumerate(shades):
         y0 = y_top - (i + 1) * cell_h
         pts = [(cx - 0.5 * cell_w, y0), (cx + 0.5 * cell_w, y0),
                (cx + 0.5 * cell_w, y0 + cell_h), (cx - 0.5 * cell_w, y0 + cell_h)]
-        ax.add_patch(Polygon(pts, closed=True, facecolor=fc, edgecolor=ec, lw=0.52, zorder=5))
+        ax.add_patch(Polygon(pts, closed=True, facecolor=_mix_white(base, s), edgecolor=ec, lw=0.45, zorder=5))
 
 
 def _draw_voxel_cube(
@@ -393,59 +413,34 @@ def _draw_voxel_cube(
     cx: float,
     cy: float,
     sz: float,
-    col_rgb=(0.42, 0.17, 0.57),
-    edge_col: str = ACT_EDGE,
-    pattern: str = "upright",
+    base_rgb: tuple[float, float, float] = TEAL_RGB,
 ) -> None:
-    """Draw an upright 3x3x3 voxel cube standing flat on its base (matching \\voxcube in fig8_joint.tikz)."""
-    n = 3
-    dx, dy = 0.56, 0.46
-    ox, oy = cx - 0.28 * sz, cy - 0.23 * sz
+    """Draw the isometric 3D voxel cube matching `\\voxcube` in fig8_joint.tikz."""
+    # In fig8_joint.tikz, front is [-1,1]^2, top extends to (-0.35, 1.55)-(1.65, 1.55),
+    # right extends to (1.65, -0.45)-(1.65, 1.55). Center the full bounding box around (cx, cy).
+    ox = cx - 0.325 * sz
+    oy = cy - 0.275 * sz
 
-    def p3(x, y, z):
-        return ox + sz * (x + dx * y), oy + sz * (z + dy * y)
+    def pt(x: float, y: float) -> tuple[float, float]:
+        return (ox + sz * x, oy + sz * y)
 
-    if pattern == "tilted":
-        active_front = {(0, 0), (1, 1), (2, 2), (2, 1)}
-        active_top = {(2, 0), (1, 1)}
-    else:
-        active_front = {(1, 0), (1, 1), (1, 2), (2, 1)}
-        active_top = {(1, 0), (1, 1)}
+    edge_col = _mix_black(base_rgb, 0.75)
+    grid_col = _mix_black(base_rgb, 0.55)
 
-    r, g, b = col_rgb
-    faces, fcols = [], []
-    rng = np.linspace(-1, 1, n + 1)
-    dep = np.linspace(0, 1, n + 1)
+    front = [pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)]
+    top = [pt(-1, 1), pt(-0.35, 1.55), pt(1.65, 1.55), pt(1, 1)]
+    right = [pt(1, -1), pt(1.65, -0.45), pt(1.65, 1.55), pt(1, 1)]
 
-    for i in range(n):
-        for j in range(n):
-            x0, x1 = rng[i], rng[i + 1]
-            z0, z1 = rng[j], rng[j + 1]
-            faces.append([p3(x0, 0, z0), p3(x1, 0, z0), p3(x1, 0, z1), p3(x0, 0, z1)])
-            act = (i, j) in active_front
-            w_mix = 0.34 if act else 0.70
-            c_scale = 0.66 if act else 0.28
-            fcols.append((min(1, r * c_scale + w_mix), min(1, g * c_scale + w_mix), min(1, b * c_scale + w_mix), 0.98))
+    ax.add_patch(Polygon(front, closed=True, facecolor=_mix_white(base_rgb, 0.20), edgecolor=edge_col, lw=0.48, zorder=5))
+    ax.add_patch(Polygon(top, closed=True, facecolor=_mix_white(base_rgb, 0.32), edgecolor=edge_col, lw=0.48, zorder=5))
+    ax.add_patch(Polygon(right, closed=True, facecolor=_mix_white(base_rgb, 0.12), edgecolor=edge_col, lw=0.48, zorder=5))
 
-    for i in range(n):
-        for j in range(n):
-            x0, x1 = rng[i], rng[i + 1]
-            y0, y1 = dep[j], dep[j + 1]
-            faces.append([p3(x0, y0, 1), p3(x1, y0, 1), p3(x1, y1, 1), p3(x0, y1, 1)])
-            act = (i, j) in active_top
-            w_mix = 0.44 if act else 0.80
-            c_scale = 0.56 if act else 0.20
-            fcols.append((min(1, r * c_scale + w_mix), min(1, g * c_scale + w_mix), min(1, b * c_scale + w_mix), 0.98))
-
-    for i in range(n):
-        for j in range(n):
-            y0, y1 = dep[i], dep[i + 1]
-            z0, z1 = rng[j], rng[j + 1]
-            faces.append([p3(1, y0, z0), p3(1, y1, z0), p3(1, y1, z1), p3(1, y0, z1)])
-            fcols.append((min(1, r * 0.44 + 0.52), min(1, g * 0.44 + 0.52), min(1, b * 0.44 + 0.52), 0.98))
-
-    pc = PolyCollection(faces, facecolors=fcols, edgecolors=edge_col, linewidths=0.42, zorder=5)
-    ax.add_collection(pc)
+    # 3x3 internal grid lines on the front face only (matching \voxcube)
+    for t in (-0.33, 0.33):
+        p0, p1 = pt(t, -1), pt(t, 1)
+        ax.plot([p0[0], p1[0]], [p0[1], p1[1]], color=grid_col, lw=0.30, zorder=6)
+        q0, q1 = pt(-1, t), pt(1, t)
+        ax.plot([q0[0], q1[0]], [q0[1], q1[1]], color=grid_col, lw=0.30, zorder=6)
 
 
 def build(report: Path = paths.REPORT) -> None:
@@ -525,18 +520,18 @@ def build(report: Path = paths.REPORT) -> None:
         _draw_trapezium(ax, fx1, 2.60, w_top=0.31, w_bot=0.20, h=0.27, label="$f_\\theta$", direction="right")
         ax.annotate("", xy=(cx1 - 0.11, 2.60), xytext=(fx1 + 0.16, 2.60), arrowprops=flow_kw)
 
-        _draw_zvec(ax, cx1, 2.60, cell_w=0.16, cell_h=0.11, palette="green")
+        _draw_zvec(ax, cx1, 2.60, cell_w=0.16, cell_h=0.11, palette="teal")
         ax.text(cx1, 2.93, "$z$", fontsize=7, ha="center", va="bottom", color=TEAL_EDGE)
 
-        # Vertical inner leg: z -> rho(t) -> pink rho(t)z
+        # Vertical inner leg: z -> rho(t) -> violet rho(t)z
         ax.annotate("", xy=(cx1, 1.98), xytext=(cx1, 2.28),
                     arrowprops=dict(arrowstyle="->,head_width=0.12,head_length=0.15", color=ACT_EDGE, lw=0.76))
         ax.text(cx1, 1.828, "$\\rho(t)$", fontsize=7, color=ACT_EDGE, ha="center", va="center", zorder=6)
         ax.annotate("", xy=(cx1, 1.40), xytext=(cx1, 1.70),
-                    arrowprops=dict(arrowstyle="->,head_width=0.12,head_length=0.15", color=PINK_EDGE, lw=0.76))
+                    arrowprops=dict(arrowstyle="->,head_width=0.12,head_length=0.15", color=ACT_EDGE, lw=0.76))
 
-        _draw_zvec(ax, cx1, 1.08, cell_w=0.16, cell_h=0.11, palette="pink")
-        ax.text(cx1, 0.74, "$\\rho(t)z$", fontsize=7, ha="center", va="top", color=PINK_EDGE)
+        _draw_zvec(ax, cx1, 1.08, cell_w=0.16, cell_h=0.11, palette="violet")
+        ax.text(cx1, 0.74, "$\\rho(t)z$", fontsize=7, ha="center", va="top", color=ACT_EDGE)
 
         # Bottom decode leg: pink rho(t)z -> orange g_psi -> upright \hat x
         ax.annotate("", xy=(fx1 + 0.16, 1.08), xytext=(cx1 - 0.11, 1.08), arrowprops=dec_flow_kw)
@@ -581,18 +576,18 @@ def build(report: Path = paths.REPORT) -> None:
         _draw_trapezium(ax, fx3, 2.60, w_top=0.31, w_bot=0.20, h=0.27, label="$f_\\theta$", direction="right")
         ax.annotate("", xy=(cx3 - 0.26, 2.60), xytext=(fx3 + 0.16, 2.60), arrowprops=flow_kw)
 
-        _draw_voxel_cube(ax, cx3, 2.58, sz=0.185, col_rgb=(0.14, 0.58, 0.47), edge_col=TEAL_EDGE, pattern="tilted")
+        _draw_voxel_cube(ax, cx3, 2.58, sz=0.185, base_rgb=TEAL_RGB)
         ax.text(cx3, 2.91, "$V$", fontsize=7, ha="center", va="bottom", color=TEAL_EDGE)
 
-        # Vertical inner leg: V -> W_g -> pink W_g V
+        # Vertical inner leg: V -> W_g -> violet W_g V
         ax.annotate("", xy=(cx3, 1.98), xytext=(cx3, 2.30),
                     arrowprops=dict(arrowstyle="->,head_width=0.12,head_length=0.15", color=ACT_EDGE, lw=0.76))
         ax.text(cx3, 1.828, "$W_g$", fontsize=7, color=ACT_EDGE, ha="center", va="center", zorder=6)
         ax.annotate("", xy=(cx3, 1.38), xytext=(cx3, 1.70),
-                    arrowprops=dict(arrowstyle="->,head_width=0.12,head_length=0.15", color=PINK_EDGE, lw=0.76))
+                    arrowprops=dict(arrowstyle="->,head_width=0.12,head_length=0.15", color=ACT_EDGE, lw=0.76))
 
-        _draw_voxel_cube(ax, cx3, 1.08, sz=0.185, col_rgb=(0.76, 0.27, 0.56), edge_col=PINK_EDGE, pattern="upright")
-        ax.text(cx3, 0.74, "$W_g V$", fontsize=7, ha="center", va="top", color=PINK_EDGE)
+        _draw_voxel_cube(ax, cx3, 1.08, sz=0.185, base_rgb=VIOLET_RGB)
+        ax.text(cx3, 0.74, "$W_g V$", fontsize=7, ha="center", va="top", color=ACT_EDGE)
 
         # Bottom decode leg: pink W_g V -> orange g_psi -> upright \hat x
         ax.annotate("", xy=(fx3 + 0.16, 1.08), xytext=(cx3 - 0.26, 1.08), arrowprops=dec_flow_kw)

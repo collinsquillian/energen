@@ -64,7 +64,7 @@ def build(report: Path = paths.REPORT) -> None:
         band(ax, accuracy(records("cnn_linear_views"), ["rotation"]), "rotation", **SAME)
         band(ax, accuracy(descent(records("linear_less_supervised")), ["rotation"]), "rotation", **ON)
         band(ax, accuracy(search(), ["rotation"]), "rotation", True, **SEARCHED)
-        ax.set_title("a  Accuracy", loc="left", fontweight="bold")
+        ax.set_title("a  Classification accuracy", loc="left", fontweight="bold")
         ax.set_xlabel("rotation of the view (°)")
         ax.set_xticks([-180, -90, 0, 90, 180])
         ax.set_ylabel("correct (%)")

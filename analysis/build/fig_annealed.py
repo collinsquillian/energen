@@ -19,7 +19,8 @@ from .. import paths
 from .records import accuracy, records
 from .style import EVERY, LOOK_COLUMN, MUTED, OFF, ON, SAME, WASH, band
 
-KINDS = {"rotation": "rotation (°)", "zoom": "zoom (factor)", "shift": "shift (pixels)"}
+LABELS = {"rotation": "rotation", "zoom": "scaling", "shift": "translation"}
+KINDS = {"rotation": "rotation (°)", "zoom": "scaling (factor)", "shift": "translation (pixels)"}
 DIGIT = {"rotation": 4, "zoom": 2, "shift": 7}                    # the class of the test image shown under each panel
 SHOWN = {"rotation": ["rotation_-150", "rotation_150"], "zoom": ["zoom_0.55", "zoom_1.5"], "shift": ["shift_-6", "shift_6"]}
 
@@ -43,7 +44,7 @@ def build(report: Path = paths.REPORT) -> None:
             band(ax, of(a, "first_look"), "value", wrap, **OFF)
             band(ax, of(views), "value", wrap, **SAME)
             band(ax, of(a), "value", wrap, **ON)
-            ax.set_title(f"{tag}  {kind.capitalize()}", loc="left", fontweight="bold")
+            ax.set_title(f"{tag}  {LABELS[kind].capitalize()}", loc="left", fontweight="bold")
             ax.set_xlabel(KINDS[kind])
             ax.set_ylim(0, 100)
             ax.set_yticks([0, 25, 50, 75, 100])
@@ -68,7 +69,7 @@ def build(report: Path = paths.REPORT) -> None:
                     top.text(centre, 0.39 - 0.18 * row, minus(text), ha="center", va="center", fontsize=6.5,
                              fontweight="bold" if name == kind else "normal", transform=top.transAxes)
                     if j == 0 and centre < 0.5:
-                        top.text(-0.08, 0.39 - 0.18 * row, name, ha="right", va="center", fontsize=6.5, color=MUTED,
+                        top.text(-0.08, 0.39 - 0.18 * row, LABELS[name], ha="right", va="center", fontsize=6.5, color=MUTED,
                                  transform=top.transAxes)
         axes[0].set_ylabel("correct (%)")
         handles = [plt.Line2D([], [], **ON, label="energy descent"), plt.Line2D([], [], **SAME, label="CNN (same views)"),

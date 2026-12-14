@@ -7,7 +7,7 @@ We present the results in the order of the three models. For each model we ask t
   \centering
   \footnotesize
   \input{tables/tab_linear}
-  \caption{\textbf{The linear model under rotation.} Accuracy in percent inside (in) and outside (out) the training range of $\pm60^\circ$, and their difference $\Delta$. Exemplar read-out: the class of the nearest of $1{,}000$ labelled upright exemplars. Bold: the best accuracy of each column. Mean of three seeds (standard deviation at most \TABSPREADLIN{} points).}
+  \caption{\textbf{The linear model under rotation.} Accuracy in percent inside (in) and outside (out) the training range of $\pm60^\circ$, and their difference $\Delta$. Exemplar read-out: the class of the nearest of $1{,}000$ labelled upright exemplars.}
   \label{tab:linear}
 \end{table*}
 
@@ -22,7 +22,7 @@ The linear model is trained on pairs of views rotated within $\pm60^\circ$ and t
   \abovebottomfloat
   \centering
   \includegraphics[width=\linewidth]{fig_pose_tracking}
-  \caption{\textbf{The descent recovers the rotation.} \textbf{a}, Error of the undone rotation against the rotation of the test view, relative to the upright view of the same image (dotted: without this correction, which includes the slant of the handwriting). \textbf{b}, Accuracy against this error outside the training range, for one prototype per class and for $1{,}000$ exemplars. Bottom, three test views and the same views turned back by the rotation that the descent undoes.}
+  \caption{\textbf{The descent recovers the rotation.} \textbf{a}, Error of the undone rotation against the rotation of the test view, relative to the upright view of the same image (dotted: without this correction, which includes the slant of the handwriting). \textbf{b}, Accuracy against this error outside the training range, for one prototype per class and for $1{,}000$ exemplars. Bottom: three test views and the same views after the descent.}
   \label{fig:tracking}
 \end{figure}
 
@@ -37,13 +37,13 @@ Besides the class, the descent also returns an estimated pose. Outside the train
 The results so far focused on the self-supervised regime, which reads the class from upright exemplars. The supervised regime instead learns one prototype per class (\cref{sec:inference}). \Cref{tab:linear} and \cref{fig:tracking}b compare the two. A single prototype cannot represent a class whose members look very different from each other. On KMNIST, where the same character is written in several styles, prototypes classify only \KPROTOOUT\% of the views outside the training range correctly, compared to \KEXOUT\% for the exemplars. On MNIST and Fashion-MNIST, exemplars also generalize better outside the range, at the price of some accuracy inside. Crucially, the gain does not come from the exemplars alone: the CNN read from the same exemplars classifies only \CNNEXOUT\% of the MNIST views outside the training range correctly, compared to \CNNOUT\% with its own classification layer.
 
 \paragraph{Limitations.}
-A simple linear latent model does not carry over to more naturalistic images. On CIFAR-10, the model classifies only \LINCIFARIN\% of the views inside the training range correctly, where the CNN reaches \CNNCIFARIN\% (\cref{tab:linear}). In addition, analytical smoothing relies on a single rotation with known frequencies. This technique has no closed form once rotation, zoom and shift are combined which is what the next model addresses (\cref{sec:annealed}).
+A simple linear latent model does not carry over to more naturalistic images. On CIFAR-10, the model classifies only \LINCIFARIN\% of the views inside the training range correctly, where the CNN reaches \CNNCIFARIN\% (\cref{tab:linear}). In addition, analytical smoothing relies on a single rotation with known frequencies. This technique has no closed form once rotation, scaling, and translation are combined, which is what the next model addresses (\cref{sec:annealed}).
 
 \begin{figure}[b]
   \abovebottomfloat
   \centering
   \includegraphics[width=\linewidth]{fig_annealed}
-  \caption{\textbf{The annealed model stays accurate beyond its training ranges.} Accuracy on MNIST against each kind of change (mean of three seeds, shaded: training range). Bottom, six test views, each combining a rotation, a zoom and a shift (bold: the one beyond its training range).}
+  \caption{\textbf{The annealed model upholds accuracy beyond its training ranges.} Accuracy on MNIST against each kind of transformation (mean of three seeds, shaded: training range). Bottom: six test views, each combining a rotation, a scaling, and a translation.}
   \label{fig:kinds}
 \end{figure}
 
@@ -51,13 +51,13 @@ A simple linear latent model does not carry over to more naturalistic images. On
 \label{sec:results-annealed}
 
 \paragraph{Setup.}
-Our second question is whether we can learn smoothed energy landscapes instead of computing them analytically (\cref{sec:annealed}). The annealed model is trained on views that are rotated within $\pm60^\circ$, zoomed by a factor of up to $1.3$ and shifted by up to $3$ pixels (all at once). Each test moves one of the three perturbations beyond its training range and draws the other two from within their ranges (\cref{fig:kinds}). We compare against two CNNs with the same network and training budget as the annealed energy-based model: the \emph{CNN (same views)} and the all-pose \emph{CNN (oracle)} which is trained with labels on every tested pose.
+Our second question is whether we can learn smoothed energy landscapes instead of computing them analytically (\cref{sec:annealed}). The annealed model is trained on views that are rotated within $\pm60^\circ$, scaled by a factor of up to $1.3$, and translated by up to $3$ pixels (all at once). Each test moves one of the three perturbations beyond its training range and draws the other two from within their ranges (\cref{fig:kinds}). We compare against two CNNs with the same network and training budget as the annealed energy-based model: the \emph{CNN (same views)} and the all-pose \emph{CNN (oracle)} which is trained with labels on every tested pose.
 
 \begin{table*}[t]
   \centering
   \footnotesize
   \input{tables/tab_annealed}
-  \caption{\textbf{The annealed model under rotation, zoom and shift.} Accuracy in percent inside (in) and outside (out) the training ranges, and their difference $\Delta$. Four starts: four descents a quarter turn apart, of which the one with the lowest energy is read. Trained without the pose: only the label of each training view is given. On CIFAR-10 all networks are residual networks. Mean of three seeds (standard deviation at most \TABSPREADANN{} points).}
+  \caption{\textbf{The annealed model under rotation, scaling, and translation.} Accuracy in percent inside (in) and outside (out) the training ranges, and their difference $\Delta$. Four starts: four descents a quarter turn apart, of which the one with the lowest energy is read. Trained without the pose: only the label of each training view is given. On CIFAR-10 all networks are residual networks. Mean of three seeds (standard deviation at most \TABSPREADANN{} points).}
   \label{tab:annealed}
 \end{table*}
 
@@ -92,7 +92,7 @@ We repeat the experiment on STL-10, with $4{,}500$ of its $5{,}000$ labelled tra
 \label{sec:results-sim3d}
 
 \paragraph{Setup.}
-A warp of the image plane cannot undo a rotation in depth, since such a rotation changes which surfaces of the object are visible. Our third question is therefore whether annealed landscapes can be learned directly on an equivariant embedding (\cref{sec:joint}). The volumetric model combines the two previous models: the perturbation acts on a learned embedding, as in the linear model, and it is scored by learned landscapes, as in the annealed model. We test it on ModelNet10 objects rendered at $128\times128$ pixels under 3D rotation, zoom and shift. Class labels are given only for views within $30^\circ$ of upright. All other tilts are observed in unlabelled pairs of views. We report the classification accuracy both on upright views (inside all training ranges) and beyond the training ranges (tilt, zoom or shift outside its range, or all three).
+A warp of the image plane cannot undo a rotation in depth, since such a rotation changes which surfaces of the object are visible. Our third question is therefore whether annealed landscapes can be learned directly on an equivariant embedding (\cref{sec:joint}). The volumetric model combines the two previous models: the perturbation acts on a learned embedding, as in the linear model, and it is scored by learned landscapes, as in the annealed model. We test it on ModelNet10 objects rendered at $128\times128$ pixels under 3D rotation, scaling, and translation. Class labels are given only for views within $30^\circ$ of upright. All other tilts are observed in unlabelled pairs of views. We report the classification accuracy both on upright views (inside all training ranges) and beyond the training ranges (tilt, scaling, or translation outside its range, or all three).
 
 \paragraph{The label follows beyond the training range.}
 The volumetric model classifies \VOLIN\% of the upright views and \VOLOUT\% of the views beyond the training ranges correctly (\cref{tab:sim3d}), and its accuracy is nearly flat across the tilt (\cref{fig:sim3d}a). This is the effect of the descent: without it, the same network classifies only \VOLNODESCENT\% of the views beyond the ranges. Given the true pose instead of the descent, it reaches \VOLTOLD\%, so the descent recovers most of what the correct pose could provide.
@@ -107,7 +107,7 @@ The volumetric model classifies \VOLIN\% of the upright views and \VOLOUT\% of t
   \label{tab:sim3d}
 \end{table}
 
-Beyond the training range, the descent returns \VOLUNDONE\% of the views to within $10^\circ$ of upright, largely independent of the tilt (\cref{fig:sim3d}b). For \VOLSIX\% of the views beyond the ranges, zoom and shift are undone as well. We return to the remaining views in \cref{sec:results-geometry}.
+Beyond the training range, the descent returns \VOLUNDONE\% of the views to within $10^\circ$ of upright, largely independent of the tilt (\cref{fig:sim3d}b). For \VOLSIX\% of the views beyond the ranges, scaling and translation are undone as well. We return to the remaining views in \cref{sec:results-geometry}.
 
 \paragraph{Ablation.}
 Of the additions to the training objective, the ranking loss $\mathcal{L}_{\text{rank}}$ matters most (\cref{tab:sim3d}, 24k steps). Without it, the descent returns fewer views to upright (\cref{fig:sim3d}b), and the accuracy beyond the ranges drops from \BASEOUT\% to \NORANKOUT\%. In comparison, training three times as long has a smaller effect.
@@ -133,7 +133,7 @@ A feed-forward network that is trained on every pose has to spread its capacity 
 We follow \NENDS{} views of held-out objects that are tilted by $60^\circ$ to $175^\circ$ (\cref{fig:geometry}a). With six starts, \ENDUP\% of the descents end within $30^\circ$ of upright, \ENDSIDE\% on a side, and \ENDINV\% upside down (bar below \cref{fig:geometry}a, b). The descents that do not end in the upright pose also do not end in random poses: they gather at four spots a quarter turn from upright and at the opposite pole (upside down). In these positions, the object lies on its back, on its front, on either side, or upside down (bed views below \cref{fig:geometry}a, b). These are poses in which a box-like object can rest, their valleys remain in the learned landscape. Where a descent ends has large impact on the classification (filled vs.\ open circles in \cref{fig:geometry}a, b): the model classifies \HITUP\% of the views correctly whose descent ends upright, but only \HITSIDE\% of those whose descent ends on a side.
 
 \paragraph{The embedding keeps heading.}
-The descent undoes tilt, zoom, and shift, but not the direction an upright object faces (its heading). The readout averages over the heading (\cref{sec:joint}). The heading should still be present in the embedding. The pair losses require the latent of one view to match the latent of the other once it is turned by the rotation between them (\cref{eq:square-losses}). This is only possible if the latent encodes which way the object faces. For the CNNs we expect the opposite. Their objective is the label, which does not depend on the heading.
+The descent undoes tilt, scaling, and translation, but not the direction an upright object faces (its heading). The readout averages over the heading (\cref{sec:joint}). The heading should still be present in the embedding. The pair losses require the latent of one view to match the latent of the other once it is turned by the rotation between them (\cref{eq:square-losses}). This is only possible if the latent encodes which way the object faces. For the CNNs we expect the opposite. Their objective is the label, which does not depend on the heading.
 
 To test this, we keep each of the \NOBJ{} held-out objects upright and spin them once about their vertical axis, captuing 36 views in the process. No descent is run, since an upright object does not leave anything to undo: the embedding comes straight from latent returned by the encoder. The 36 embeddings form a closed path in the embedding space. We measure the roundness of that path as a ratio of its shortest to its longest axis (1 for a perfect circle).
 

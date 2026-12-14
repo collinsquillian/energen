@@ -38,7 +38,7 @@ def build(report: Path = paths.REPORT) -> None:
 
         ax_pose.axvspan(0, 30, color=WASH, lw=0, zorder=0)
         tilt_curve(ax_pose, EBM, "close_tilt", "within 10° of upright", MODEL, "-", 1.5)
-        tilt_curve(ax_pose, EBM, "close", "zoom and shift undone as well", MODEL, (0, (2, 1.5)), 1.2)
+        tilt_curve(ax_pose, EBM, "close", "scaling and translation undone as well", MODEL, (0, (2, 1.5)), 1.2)
         tilt_curve(ax_pose, "sim3d_vol_nce_only_128", "close_tilt", "within 10°, without the ranking loss", ORACLE_COL, "-.", 1.1)
         ax_pose.set_title("b  Pose undone", loc="left", fontweight="bold")
         ax_pose.set_xlabel("tilt of the object (°)")
