@@ -40,7 +40,7 @@ def build(report: Path = paths.REPORT) -> None:
         tilt_curve(ax_pose, EBM, "close_tilt", "within 10° of upright", MODEL, "-", 1.5)
         tilt_curve(ax_pose, EBM, "close", "scaling and translation undone as well", MODEL, (0, (2, 1.5)), 1.2)
         tilt_curve(ax_pose, "sim3d_vol_nce_only_128", "close_tilt", "within 10°, without the ranking loss", ORACLE_COL, "-.", 1.1)
-        ax_pose.set_title("b  Pose undone", loc="left", fontweight="bold")
+        ax_pose.set_title("b  Pose after the descent", loc="left", fontweight="bold")
         ax_pose.set_xlabel("tilt of the object (°)")
         ax_pose.set_ylabel("views returned to upright (%)")
         ax_pose.set_ylim(40, 102)
@@ -75,7 +75,7 @@ def build(report: Path = paths.REPORT) -> None:
                        error_kw={"lw": 0.6, "capsize": 1.2, "ecolor": INK})
         ax_tax.set_title("c  Cost inside the training range", loc="left", fontweight="bold")
         ax_tax.set_xticks(xr, [r["name"] for r in rows], fontsize=6.7, rotation=35, ha="right", rotation_mode="anchor")
-        ax_tax.set_ylabel("points against CNN (same views)")
+        ax_tax.set_ylabel("accuracy against CNN (same views)")
         ax_tax.set_ylim(-11.5, 11.5)
         ax_tax.set_yticks([-10, -5, 0, 5, 10])
 

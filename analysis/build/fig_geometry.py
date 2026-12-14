@@ -50,7 +50,7 @@ def build(report: Path = paths.REPORT) -> None:
         fig.text(0.005, 0.968, "a  Descents on the sphere", fontweight="bold", fontsize=7.8, color=INK, va="top")
         fig.text(0.246, 0.968, "b  Where the descents end", fontweight="bold", fontsize=7.8, color=INK, va="top")
         fig.text(R_X, 0.968, "c  Spinning-object embeddings", fontweight="bold", fontsize=7.8, color=INK, va="top")
-        fig.text(R_X, 0.442, "d  Circularity of heading trajectories", fontweight="bold", fontsize=7.8, color=INK, va="top")
+        fig.text(R_X, 0.442, "d  Circularity of spinning-object embeddings", fontweight="bold", fontsize=7.8, color=INK, va="top")
 
         # --- Panel a: the sphere of directions with its three zones (upright, on a side, upside down) and example descents ---
         ax_sph = fig.add_axes([0.005, 0.486, 0.228, 0.452])
@@ -368,7 +368,7 @@ def build(report: Path = paths.REPORT) -> None:
             )
             ax_rd.text(max(m + s, max(by_class)) + 0.036, yy, f"{m:.2f}", va="center", ha="left", fontsize=6.9, color=INK_2)
         ax_rd.set_yticks(ypos, [b[0] for b in bars], fontsize=7)
-        ax_rd.set_xlim(0, 1.14)
+        ax_rd.set_xlim(0, 1)
         ax_rd.set_xticks([0, 0.5, 1.0], ["0", "0.5", "1"])
         ax_rd.set_xlabel("roundness", labelpad=2)
         ax_rd.grid(axis="y", visible=False)

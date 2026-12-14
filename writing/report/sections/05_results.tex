@@ -51,13 +51,13 @@ A simple linear latent model does not carry over to more naturalistic images. On
 \label{sec:results-annealed}
 
 \paragraph{Setup.}
-Our second question is whether we can learn smoothed energy landscapes instead of computing them analytically (\cref{sec:annealed}). The annealed model is trained on views that are rotated within $\pm60^\circ$, scaled by a factor of up to $1.3$, and translated by up to $3$ pixels (all at once). Each test moves one of the three perturbations beyond its training range and draws the other two from within their ranges (\cref{fig:kinds}). We compare against two CNNs with the same network and training budget as the annealed energy-based model: the \emph{CNN (same views)} and the all-pose \emph{CNN (oracle)} which is trained with labels on every tested pose.
+Our second question is whether we can learn smoothed energy landscapes instead of computing them analytically (\cref{sec:annealed}). The annealed model is trained on views that are rotated within $\pm60^\circ$, scaled by a factor of up to $1.3$, and translated by up to $3$ pixels (all at once). Each test moves one of the three perturbations beyond its training range and draws the other two from within their ranges (\cref{fig:kinds}). We compare against two CNNs with the same network and training budget as the annealed energy-based model: the CNN (same views) and the all-pose \emph{CNN (oracle)} which is trained with labels on every tested pose.
 
 \begin{table*}[t]
   \centering
   \footnotesize
   \input{tables/tab_annealed}
-  \caption{\textbf{The annealed model under rotation, scaling, and translation.} Accuracy in percent inside (in) and outside (out) the training ranges, and their difference $\Delta$. Four starts: four descents a quarter turn apart, of which the one with the lowest energy is read. Trained without the pose: only the label of each training view is given. On CIFAR-10 all networks are residual networks. Mean of three seeds (standard deviation at most \TABSPREADANN{} points).}
+  \caption{\textbf{The annealed model under rotation, scaling, and translation.} Accuracy in percent inside (in) and outside (out) the training ranges, and their difference $\Delta$. Numbers reflect four descents a quarter turn apart, of which the one with the lowest energy is scored. Trained without pose information: only the label of each training view is given. Mean of three seeds (standard deviation at most \TABSPREADANN{} points).}
   \label{tab:annealed}
 \end{table*}
 
@@ -71,7 +71,7 @@ So far, we have trained our model using the pose of every view to point the slop
   \abovebottomfloat
   \centering
   \includegraphics[width=\linewidth]{fig_boundary_stl10}
-  \caption{\textbf{The training noise sets the reach of the descent, and the model carries over to photographs.} \textbf{a}, Accuracy outside the training range on MNIST against how far the noised training poses may reach ($1\times$: never beyond the training range, $2\times$: up to twice as far). \textbf{b}, Accuracy outside the training range on STL-10 at three resolutions, every energy-based model (EBM) with four starts. The plain network is the one used on MNIST, Fashion-MNIST and KMNIST, all other curves use a residual network. Bands: standard deviation over three seeds.}
+  \caption{\textbf{The training noise sets the reach of training.} \textbf{a}, Accuracy outside the training range on MNIST against how far the noised poses reach beyond the training range. \textbf{b}, Accuracy outside the training range on STL-10 at three resolutions, every EBM with four starts. Bands: standard  deviation over three seeds.}
   \label{fig:boundary-stl10}
 \end{figure}
 
@@ -84,7 +84,7 @@ We repeat the experiment on STL-10, with $4{,}500$ of its $5{,}000$ labelled tra
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\linewidth]{fig_sim3d_and_tax}
-  \caption{\textbf{The volumetric model on unseen 3D objects.} \textbf{a}, Accuracy against the tilt of the object (shaded: tilts with labels in training). \textbf{b}, Share of the views that the descent returns to within $10^\circ$ of upright. \textbf{c}, The invariance penalty: accuracy inside the training range relative to \emph{CNN (same views)}, on every dataset of this report. Bands and whiskers: standard deviation over three seeds.}
+  \caption{\textbf{Performance of the volumetric EBM on unseen 3D objects.} \textbf{a}, Accuracy against the tilt of the object (shaded: tilts with labels in training). \textbf{b}, Share of the views that the descent returns to within $10^\circ$ of upright. \textbf{c}, The accuracy inside the training range relative to CNN (same views). Bands and whiskers: standard deviation over three seeds.}
   \label{fig:sim3d}
 \end{figure*}
 
@@ -103,7 +103,7 @@ The volumetric model classifies \VOLIN\% of the upright views and \VOLOUT\% of t
   \footnotesize
   \setlength{\tabcolsep}{3pt}
   \input{tables/tab_sim3d}
-  \caption{\textbf{Unseen 3D objects at 128 pixels.} Accuracy in percent on upright views and beyond the training ranges, their difference $\Delta$, and the share of views beyond the ranges that the descent returns to within $10^\circ$ of upright. Indented rows: the model above them with one change. Bold: the best of each column, apart from the reference row with the pose given. CNN (pairs): a CNN given the same labelled upright views and unlabelled pairs as the volumetric model. Trained for 24k steps unless stated. Mean of three seeds (standard deviation at most \TABSPREADTD{} points, without descent up to \TABSPREADTDNODESCENT). Claude Opus 5.5: one run on $2{,}000$ of the test views.}
+  \caption{\textbf{Performance summary on 3D objects.} Accuracy in percent within and beyond the training ranges, their difference $\Delta$, and the share of views beyond the training range which the descent returns to within $10^\circ$ of upright. CNN (pairs): a CNN given the same labelled upright views and unlabelled pairs as the volumetric model. Mean of three seeds (standard deviation at most \TABSPREADTD{} points, without descent up to \TABSPREADTDNODESCENT).}
   \label{tab:sim3d}
 \end{table}
 
@@ -115,16 +115,16 @@ Of the additions to the training objective, the ranking loss $\mathcal{L}_{\text
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\linewidth]{fig_geometry}
-  \caption{\textbf{Geometry of the descent and of the embedding in the volumetric model.} \textbf{a}, Example descents on the sphere of directions in which the top of the object points (blue: ends upright, violet: on a side, red: upside down). \textbf{b}, All \NENDS{} endpoints seen from above the upright pole (filled: classified correctly, open: misclassified). Below, a bed in the six resting poses where endpoints gather, and the share of descents ending in each zone. \textbf{c}, A sofa and a table with the paths of their embeddings over one upright spin (color: heading, number: roundness). \textbf{d}, Median roundness of this loop over all \NOBJ{} held-out objects (whiskers: standard deviation over three seeds, dots: the ten classes).}
+  \caption{\textbf{Geometry of the descent and of the embedding in the volumetric model.} \textbf{a}, Example descents on the sphere, visualizing the direction in which the top of the object points (blue: ends upright, violet: on a side, red: upside down). \textbf{b}, All \NENDS{} endpoints seen from above the upright pole (filled: classified correctly, open: misclassified). Below: example of a bed in the six resting poses. \textbf{c}, A sofa and a table with the paths of their embeddings over one upright spin (color: heading, number: roundness). \textbf{d}, Median roundness of this loop over all \NOBJ{} held-out objects (whiskers: standard deviation over three seeds, dots: ten object classes).}
   \label{fig:geometry}
 \end{figure*}
 
 We compare against three CNN baselines. The CNN (same views) is trained on the same views as the energy-based model but effectively receives fewer training observations cause it does not noise any of the training input. As we would expect, it loses most of its accuracy once the object is tilted (\cref{fig:sim3d}a). The all-pose CNN oracle receives more class supervision than the volumetric model, since it is given a class label at every tilt. It sits slightly below the energy-based model both inside and outside the training range (\cref{tab:sim3d}).
-The third baseline, \emph{CNN (pairs)}, is an even stronger baseline which receives explicit pose supervision: it sees the labelled upright views and the unlabelled pairs of views at every tilt. It uses the pairs in a feed-forward manner with a contrastive loss that matches the features of the two views of a pair (\cref{sec:experiments}). It reaches \CNNPAIRSOUT\% beyond the ranges, which is on par with the energy-based model. In comparison, our model adds pose information of the object and uses a network of about half the size.
+The third baseline, CNN (pairs), is an even stronger baseline which receives explicit pose supervision: it sees the labelled upright views and the unlabelled pairs of views at every tilt. It uses the pairs in a feed-forward manner with a contrastive loss that matches the features of the two views of a pair (\cref{sec:experiments}). It reaches \CNNPAIRSOUT\% beyond the ranges, which is on par with the energy-based model. In comparison, our model adds pose information of the object and uses a network of about half the size.
 Large pretrained models do not close this gap: a linear probe on CLIP ViT-L/14 reaches \CLIPOUT\% beyond the ranges, and Claude Opus 5.5, prompted with 30 labelled upright examples, \OPUSOUT\%. On tilt alone, Claude Opus 5.5 reaches \OPUSTILT\%, where our model reaches \VOLTILT\%.
 
 \paragraph{The invariance penalty.}
-A feed-forward network that is trained on every pose has to spread its capacity across all of them, which places a penalty on upright views (\cref{sec:intro}). \Cref{fig:sim3d}c measures this penalty on every dataset of this report, as the accuracy inside the training range relative to \emph{CNN (same views)}. Performance of the all-pose CNN oracle within the training range deteriorates in all eight comparisons. It loses between \TAXMIN{} and \TAXMAX{} points, most in 3D, and only on STL-10 at 96 pixels is the loss within the spread across seeds (tested with three seeds). Our energy-based models tie or outperform the oracle on every dataset. In 3D and on STL-10 they don't incur a performance penalty at all: the volumetric model matches the CNN (same views) on upright views, and the annealed model gains \TAXEBMSTLLOW{} to \TAXEBMSTLHIGH{} points on STL-10. On the four smaller 2D datasets, however, the annealed model seems to pay a similar penalty as the oracle (\TAXEBMSMALLLOW{} to \TAXEBMSMALLHIGH{} points). Network size is not an explanation of these differences: in 2D, the three networks have the same number of parameters, and in 3D the volumetric model has about half the size of its CNN baselines.
+A feed-forward network that is trained on every pose has to spread its capacity across all of them, which places a penalty on upright views (\cref{sec:intro}). \Cref{fig:sim3d}c measures this penalty on every dataset of this report, as the accuracy inside the training range relative to CNN (same views). Performance of the all-pose CNN oracle within the training range deteriorates in all eight comparisons. It loses between \TAXMIN{} and \TAXMAX{} points, most in 3D, and only on STL-10 at 96 pixels is the loss within the spread across seeds (tested with three seeds). Our energy-based models tie or outperform the oracle on every dataset. In 3D and on STL-10 they don't incur a performance penalty at all: the volumetric model matches the CNN (same views) on upright views, and the annealed model gains \TAXEBMSTLLOW{} to \TAXEBMSTLHIGH{} points on STL-10. On the four smaller 2D datasets, however, the annealed model seems to pay a similar penalty as the oracle (\TAXEBMSMALLLOW{} to \TAXEBMSMALLHIGH{} points). Network size is not an explanation of these differences: in 2D, the three networks have the same number of parameters, and in 3D the volumetric model has about half the size of its CNN baselines.
 
 \subsection{Geometry of Descent and Embedding}
 \label{sec:results-geometry}
@@ -147,7 +147,7 @@ The input views themselves already exhibit a roundness of \ROUNDVIEWS{} in pixel
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{fig_mental_rotation}
-  \caption{\textbf{Two comparisons with human behavior.} \textbf{a}, Steps of a single descent until the view is within $15^\circ$ of upright, against its angle from upright, among the views whose descent gets there (dotted: linear fit from $30^\circ$). \textbf{b}, Share of sheared MNIST digits that the annealed model classifies like the clean digit, against the distance between the two in the model's features after the descent. Bands: standard deviation over three seeds.}
+  \caption{\textbf{Two comparisons with human behavior.} \textbf{a}, Steps of a single descent until the view is within $15^\circ$ of upright, against its angle from upright. \textbf{b}, Share of sheared MNIST digits that the annealed model classifies like the clean digit, against the internal distance between the two in model's embedding space. Bands: standard deviation over three seeds.}
   \label{fig:mental}
 \end{figure}
 
