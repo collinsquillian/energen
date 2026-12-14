@@ -1,13 +1,12 @@
-# energen
+# **Training for and Probing Generalizing Invariances in Energy-Based Models**
 
-Code, experiments and paper of the PHYS-240 / Neuro 240 final project
-**"Training for and Probing Generalizing Invariances in Energy-Based Models"** (Jonas Witt, Harvard University,
-December 2026).
+Code, experiments, and seminar paper  
+(Jonas Witt, Harvard University, December 2026).
 
 - **Paper:** [`writing/report/main.pdf`](writing/report/main.pdf)
 - **Slides of the final presentation (7 December 2026):** [`writing/report/slides/slides.pdf`](writing/report/slides/slides.pdf)
 - **Demo video (100 seconds):** [`writing/report/demo/demo_video.mp4`](writing/report/demo/demo_video.mp4): digits turned
-  back by the descent, the same for objects in 3D, and the loop a spinning object's embedding traces
+back by the descent, the same for objects in 3D, and the loop a spinning object's embedding traces
 
 ## What it is
 
@@ -37,7 +36,7 @@ uv run pytest       # 345 tests on synthetic images, no download, about two minu
 
 Everything is run from the repository root. The device is chosen automatically (Apple MPS, CUDA, or CPU).
 
-## Quick start (five minutes on a laptop)
+## Quick start
 
 A short training of the first two models, to see the whole path from a config to a result:
 
@@ -124,4 +123,5 @@ The folders have READMEs of their own:
 2. Add `configs/<name>.yaml` and train it: `uv run energen train --config configs/<name>.yaml`.
 3. `uv run energen eval --run <name>`, then `uv run energen report --runs <name> ...` for an overview in `results/`.
 4. For the paper: name the run in `analysis/collect.py`, copy its records with `bash analysis/rebuild.sh collect`,
+
    add it to the figure or table in `analysis/build/`, and rebuild (`analysis/README.md`).
