@@ -5,7 +5,7 @@ with orthographic ray-collapse view decoding.
 
 Rotation only, as the latent model: the model's descent, test and pose page (model.py, eval.py,
 poses.py) serve it unchanged; its training step is `training_losses_vol` below. sim3.py reuses the
-sampler, the 3D convolution and `rel_dist` from here.
+sampler and the 3D convolution from here, sim3_losses.py `rel_dist`.
 """
 from __future__ import annotations
 

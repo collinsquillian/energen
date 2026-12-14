@@ -1,7 +1,7 @@
 """What a training step asks of the model, or of the baseline. Batches are a function of (seed, step).
 
 The vol model's step is vol.training_losses_vol; the sim3 model's, and the baseline's when zoom or shift
-are on, is sim3.training_losses_sim3. `total` weighs the losses of all of them."""
+are on, is sim3_losses.training_losses_sim3. `total` weighs the losses of all of them."""
 from __future__ import annotations
 
 import math
@@ -42,7 +42,7 @@ def training_losses(model: Latent | Flat, shapes: Shapes, a: Rot3dConfig, sigma:
         from .vol import training_losses_vol
         return training_losses_vol(model, shapes, a, sigma, seed, step)
     if a.model == "sim3" or (isinstance(model, Flat) and (a.zoom_span > 1.0 or a.shift_span > 0.0 or a.pose_zoom > 1.0 or a.pose_shift > 0.0)):
-        from .sim3 import training_losses_sim3
+        from .sim3_losses import training_losses_sim3
         return training_losses_sim3(model, shapes, a, sigma, seed, step)
     g, device, batch = utils.generator(seed, 1, step), shapes.device, a.batch
     limit, pose_limit = math.radians(a.label_tilt), math.radians(a.pose_tilt)

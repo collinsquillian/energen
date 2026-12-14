@@ -1,7 +1,7 @@
 """CLIP on the test of the 3D runs: the same held-out objects, the same views.
 
 CLIP is a pretrained pair of encoders, one for pictures and one for text, trained on pictures with
-their captions so that the two land close together. It writes nothing; it is never trained here.
+their captions so that the two land close together. It is never trained here.
 Two readings of a class from its picture features:
 
     zero-shot (clip.probe: 0)   the class whose texts (clip.prompts) lie nearest to the picture
@@ -12,7 +12,7 @@ Two readings of a class from its picture features:
 
 The run folder holds what a vlm run holds: answers.jsonl (one line per view of the test), eval_val.csv,
 result.json. Everything is computed in a few minutes, so a second start computes it again. With zoom or
-shift spans in the `rot3d` section (the clip_*_sim3d_* configs) the test is the Sim(3) one of sim3.py, and the
+shift spans in the `rot3d` section (the clip_*_sim3d_* configs) the test is the Sim(3) one of sim3_eval.py, and the
 probe's views are drawn within those spans too.
 """
 from __future__ import annotations
@@ -31,7 +31,8 @@ import torch.nn.functional as F
 from ..config import ClipConfig, Config, resumable
 from ..results.runs import Run
 from .eval import show, summary, test_objects, test_views
-from .sim3 import draw_sim3_pose, is_sim3_config, show_sim3, sim3_test_views, summary_sim3
+from .sim3_eval import is_sim3_config, show_sim3, sim3_test_views, summary_sim3
+from .sim3_losses import draw_sim3_pose
 from .views import Shapes, draw, tilt, usual
 
 

@@ -16,7 +16,7 @@ records then hold those. A view whose request failed has no line in answers.json
 answer the model did not give (cut off, declined) is kept and counts as wrong.
 
 With zoom or shift spans in the `rot3d` section (the *_sim3d_* configs) the views and records are those of the
-Sim(3) test instead (sim3.sim3_test_views: one record per operator and value, not per tilt and direction).
+Sim(3) test instead (sim3_eval.sim3_test_views: one record per operator and value, not per tilt and direction).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from PIL import Image
 from ..config import Config, resumable
 from ..results.runs import Run
 from .eval import show, summary, test_objects, test_views
-from .sim3 import SIM3_JOINT_OOD, SIM3_SHIFTS, SIM3_TILTS, SIM3_ZOOMS, is_sim3_config, show_sim3, sim3_test_views, summary_sim3
+from .sim3_eval import SIM3_JOINT_OOD, SIM3_SHIFTS, SIM3_TILTS, SIM3_ZOOMS, is_sim3_config, show_sim3, sim3_test_views, summary_sim3
 from .views import DIRECTIONS, TILTS, Shapes, usual
 
 

@@ -11,11 +11,13 @@ voxels, and `flat` is the feed-forward baseline (see README.md in this folder).
     views    rotations, the usual pose, pictures drawn from the clouds on the GPU
     model    the latent model and the feed-forward baseline on the same encoder; build() picks any model
     losses   what a training step asks of the latent model or the baseline (hands vol and sim3 on)
-    eval     the descent and the test over tilts (hands Sim(3) runs on to sim3)
+    eval     the descent and the test over tilts (hands Sim(3) runs on to sim3_eval)
     poses    the standard look at a run: where the descent leaves tilted views, by class
     train    optimize, checkpoint, resume, evaluate once at the end
     vol      model `vol`: a voxel latent turned by resampling, and its losses
-    sim3     model `sim3`: the voxel latent under rotation, zoom and shift, its losses and its test
+    sim3     model `sim3`: the voxel latent under rotation, zoom and shift, its group operations and its descent
+    sim3_losses   what a training step asks of the sim3 model, or of the baseline with zoom or shift
+    sim3_eval     the test over tilt, zoom and shift, which the vlm and clip runs of the sim3d configs share
     vlm      a vision-language model asked on the same test (family: vlm)
     clip     CLIP on the same test (family: clip)
 

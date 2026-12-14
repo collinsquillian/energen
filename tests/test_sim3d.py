@@ -196,6 +196,23 @@ def test_sim3d_configs_and_run_script_match():
         assert {k: v for k, v in other.items() if k not in ("rot3d", "name")} == {k: v for k, v in base.items() if k not in ("rot3d", "name")}
 
 
+@pytest.mark.parametrize("name", [p.stem for p in sorted((ROOT / "configs").glob("sim3d_cnn_*.yaml"))])
+def test_a_sim3d_baseline_sees_the_pictures_and_the_labels_of_the_model_for_as_long(name):
+    """The CNN rows of the report's 3D table against sim3d_vol_extrap_128: the same pictures, units and budget, labels
+    within the same spans (the oracle: at every tested pose, read at the model's spans), as many labelled views a step."""
+    model, cnn = (Config.from_yaml(ROOT / f"configs/{n}.yaml").rot3d for n in ("sim3d_vol_extrap_128", name))
+    same = ("canvas", "points", "fill", "stem", "base_scale", "zoom_unit", "shift_unit", "decode", "steps", "lr", "lr_ramp",
+            "ema", "eval_objects", "close")
+    assert cnn.model == "flat" and {k: getattr(cnn, k) for k in same} == {k: getattr(model, k) for k in same}
+    labels = lambda a: (a.label_tilt, a.zoom_span, a.shift_span)
+    if name == "sim3d_cnn_every_pose_128":
+        assert labels(cnn) == (180.0, 1.5, 6.0) and cnn.split_tilt == model.label_tilt
+    else:
+        assert labels(cnn) == labels(model) and cnn.split_tilt is None
+    labelled = lambda a: a.batch // 2 if a.pose_tilt > a.label_tilt else a.batch   # half a step is pose views (config.py)
+    assert labelled(cnn) == labelled(model)
+
+
 @pytest.mark.parametrize("name", [p.stem for p in sorted((ROOT / "configs").glob("sim3d_*.yaml"))])
 def test_a_step_of_every_sim3d_config(tmp_path, name):
     cfg = Config.from_yaml(ROOT / f"configs/{name}.yaml")
@@ -239,14 +256,14 @@ def test_sim3d_clip_and_6d_flat_pose_head(tmp_path):
     cfg = Config.from_yaml(ROOT / "configs/clip_b32_sim3d_128_probe.yaml")
     cfg.data.root, cfg.out_dir, cfg.device = str(tmp_path / "data"), str(tmp_path / "experiments"), "cpu"
     cfg.rot3d.points, cfg.rot3d.canvas, cfg.rot3d.eval_objects, cfg.clip.batch, cfg.clip.probe = 512, 32, 6, 5, 2
-    out = run_clip(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), Encoders())
+    run_clip(cfg, torch.device("cpu"), utils.get_logger(cfg.run_dir), Encoders())
     written = report(find_runs(tmp_path / "experiments", [cfg.name]), "val", tmp_path / "results_clip")
     assert "Joint OOD" in written[0].read_text()
 
 
 def test_the_asked_model_sees_the_sim3d_test(tmp_path):
     from ebm.rot3d.eval import test_objects
-    from ebm.rot3d.sim3 import sim3_test_views
+    from ebm.rot3d.sim3_eval import sim3_test_views
     from ebm.rot3d.vlm import ask
     from test_rot3d import Service
 
