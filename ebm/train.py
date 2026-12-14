@@ -23,9 +23,6 @@ from .model import References, build_model, compute_losses, exemplars, prototype
 from .results.runs import READOUTS, Run, aggregate, in_range_accuracy
 
 
-_resumable = resumable
-
-
 def references(cfg: Config, model, data) -> References:
     """What views are compared with at test time: the trained prototypes, or labelled upright training images."""
     if cfg.model.readout.references == "prototypes":
@@ -50,7 +47,7 @@ def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
 
     step, best = 0, None
     if run.checkpoint("last").exists():
-        if _resumable(run.read_config()) != _resumable(cfg.to_dict()):
+        if resumable(run.read_config()) != resumable(cfg.to_dict()):
             raise ValueError(f"{run.path} holds a run with a different config; use another name or seed")
         ckpt = utils.load_checkpoint(run.checkpoint("last"), model, optim)
         step, best = ckpt["step"], ckpt["best"]

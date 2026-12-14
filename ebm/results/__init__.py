@@ -9,7 +9,6 @@ so figures can be remade without a GPU and without rerunning anything.
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -17,9 +16,8 @@ import pandas as pd
 from .runs import IN_RANGE, READOUTS, Run, aggregate, find_runs, in_range_accuracy, over_seeds
 
 
-def report(runs: list[Run], split: str, out: str | Path = "results",
-           paper: str | Path | None = None) -> list[Path]:
-    """Write every figure and table for these runs into out/; optionally copy them into the paper.
+def report(runs: list[Run], split: str, out: str | Path = "results") -> list[Path]:
+    """Write every figure and table for these runs into out/.
 
     Runs of the linear model and of the annealed model are reported separately:
     their records hold different things. A plain CNN baseline (family: cnn) is reported
@@ -37,12 +35,6 @@ def report(runs: list[Run], split: str, out: str | Path = "results",
     rot3d = [r for r in runs if family(r) in ("rot3d", "vlm", "clip") and r.eval_path("val").exists()]   # vlm, clip: models asked on the same test
     written = (_linear(linear, split, out) if linear else []) + (_annealed(annealed, split, out) if annealed else [])
     written += _rot3d(rot3d, out) if rot3d else []
-
-    if paper is not None:
-        for path in written:
-            target = Path(paper) / path.parent.name / path.name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, target)
     return written
 
 

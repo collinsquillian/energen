@@ -96,7 +96,12 @@ class Latent(nn.Module):
 
 
 class Flat(nn.Module):
-    """The baseline: the model's encoder, a latent of the same size and a head of the same width; no turn, no descent."""
+    """The baseline: the encoder, latent size and head width of `Latent`; no turn, no descent.
+
+    Matched to `latent` only. The voxel models (`vol`, `sim3`) have encoders of their own and about half its
+    parameters (3.2M, or 4.1M with 32 voxel channels, against 6.0M at 128 pixels), so against them this
+    baseline is the larger network.
+    """
 
     def __init__(self, classes: int, a: Rot3dConfig):
         super().__init__()

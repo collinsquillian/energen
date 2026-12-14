@@ -11,8 +11,9 @@ class Action(nn.Module):
     """rho(t) for generators A [n, D, D], applied to embeddings.
 
     `forward(z, t)` broadcasts z [..., D] against t [..., n]. This base class
-    takes the matrix exponential, which is what learned generators will need;
-    fixed generators with a closed form override `forward`.
+    takes the matrix exponential, which holds for any generators; fixed
+    generators with a closed form override `forward` and `damp`, and
+    tests/test_model.py checks them against this general form.
     """
 
     def __init__(self, generators: torch.Tensor):

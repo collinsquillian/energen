@@ -27,12 +27,12 @@ SOURCES = {"mnist": datasets.MNIST, "fashion_mnist": datasets.FashionMNIST, "kmn
            "cifar10": datasets.CIFAR10}
 COLOUR = {"cifar10", "stl10"}
 BINARY = {"stl10": ("stl10_binary", 96)}                          # read from its own files: (folder, side)
+SPLITS = ("train", "val", "test")
 
 
 def image_channels(dataset: str) -> int:
     """Channels of a dataset's images: 3 for colour, 1 for grey."""
     return 3 if dataset in COLOUR else 1
-SPLITS = ("train", "val", "test")
 
 
 @dataclass

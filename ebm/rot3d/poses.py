@@ -7,7 +7,7 @@ top, z its front), and whether the class is read right there. A sample of the de
 step by step, to draw their paths. Written at the end of every latent and vol run into its folder:
 
     poses.html           the page, to open in a browser
-    poses_fragment.html  the same without the outer tags, to publish (with the clips as its files)
+    poses_fragment.html  the same without the outer tags, to embed in another page (with clips/ beside it)
     clips/*.png          single descents to watch, every step side by side; both pages play them
     clips/*.gif          the same as animated pictures, to use elsewhere
     result.json, "ends"  shares and accuracy by end pose

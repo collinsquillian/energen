@@ -127,8 +127,8 @@ class Warp:
         """[n, 5] poses within the span of every kind.
 
         Evenly, or with `spread` (degrees of turn; the other kinds in the same
-        share of their span) around the upright pose, as the frames of a stream
-        that keeps near upright. A draw beyond the span is folded back into it.
+        share of their span) around the upright pose, so that most training views
+        stay near upright. A draw beyond the span is folded back into it.
         """
         q = torch.zeros(n, 5)
         for kind in self.kinds:

@@ -92,9 +92,6 @@ def check(cfg: Config) -> None:
         raise ValueError(f"train.select_on must be {READOUT} or last for the baseline, got {cfg.train.select_on!r}")
 
 
-_resumable = resumable
-
-
 def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
     check(cfg)
     warn_uncropped(cfg.data.crop, log)
@@ -109,7 +106,7 @@ def train(cfg: Config, device: torch.device, log: logging.Logger) -> Run:
 def _resume(cfg: Config, run: Run, model: nn.Module, optim, log: logging.Logger, total: int) -> tuple[int, dict | None]:
     step, best = 0, None
     if run.checkpoint("last").exists():
-        if _resumable(run.read_config()) != _resumable(cfg.to_dict()):
+        if resumable(run.read_config()) != resumable(cfg.to_dict()):
             raise ValueError(f"{run.path} holds a run with a different config; use another name or seed")
         ckpt = utils.load_checkpoint(run.checkpoint("last"), model, optim)
         step, best = ckpt["step"], ckpt.get("best")

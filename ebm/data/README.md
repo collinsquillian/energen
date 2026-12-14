@@ -31,7 +31,7 @@ validation image over the eval grid, each state tagged.
 | Dataset | `dataset` | `mnist`, `fashion_mnist`, `kmnist`, `cifar10`, `stl10` |
 | Resolution | `canvas` | `32`; 28-pixel images are padded to it, larger ones (STL-10) reduced to it |
 | Rendering | `samples`, `smooth` | `2` and `0.5`; `1` and `0` is plain resampling, which blurs only turned views |
-| Crop | `crop` | `disc`: the smoothed upright image is cut to the inscribed disc (edge fading over two pixels, `disc_crop`) before it is turned, zoomed or shifted; `none` (every run before 2026-12-06, and any config that does not name the field) leaves it square, and a zoomed-out or shifted view of a photograph then shows the straight edge of the square, whose slant is the rotation |
+| Crop | `crop` | `none` (the 2D runs of the report, every config in `configs/`, and any config that does not name the field): the upright image stays square, and a zoomed-out or shifted view of a photograph shows the straight edge of the square, whose slant is the rotation; `disc`: the smoothed upright image is cut to the inscribed disc (edge fading over two pixels, `disc_crop`) before it is turned, zoomed or shifted, which removes that edge (no run of the report uses it) |
 
 ## What is easy to get wrong
 

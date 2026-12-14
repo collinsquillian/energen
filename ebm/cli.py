@@ -231,7 +231,7 @@ def report(args: argparse.Namespace) -> None:
 
     runs = find_runs(args.out_dir, args.runs)
     split = args.split or ("test" if all(r.eval_path("test").exists() for r in runs) else "val")
-    for path in write(runs, split, args.results, args.paper):
+    for path in write(runs, split, args.results):
         print(path)
 
 
@@ -305,7 +305,6 @@ def main(argv: list[str] | None = None) -> None:
                    help="default: test if every run has test records, else val")
     r.add_argument("--out-dir", default="./experiments")
     r.add_argument("--results", default="./results")
-    r.add_argument("--paper", help="also copy the output into this folder, e.g. writing/report")
     r.set_defaults(func=report)
 
     st = sub.add_parser("status", help="live Slurm ETAs, completion counts, and unstarted/stopped task overview")
