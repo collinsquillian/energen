@@ -69,7 +69,6 @@ def build(report: Path = paths.REPORT) -> None:
         ax1.set_xlabel("view rotation (°)")
         ax1.set_ylabel("undoing error (°)")
         ax1.set_ylim(0, 42)
-        ax1.text(0, 34, "seen\n±60°", ha="center", va="bottom", fontsize=6.6, color=MUTED)
 
         ax2.set_title("b  Undoing vs. OOD acc.", loc="left", fontweight="bold")
         ax2.set_xlabel("OOD undoing error (°)")
