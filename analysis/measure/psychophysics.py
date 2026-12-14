@@ -1,45 +1,50 @@
-"""Reproducible 3-seed psychophysics measurements for Figure 10 (Panels a & d) and the final slide.
+"""The two comparisons with human behaviour of fig_mental_rotation, three seeds each.
 
-Rebuilds the two measurements without CAP = 100 halting artifacts or representational circularity:
-  1. Panel a (Arrival chronometry, 3 seeds): unclipped single-start descent from upright (u = 0 in 2D across
-     all 10 levels = 30 steps; R = I with `descend_from = 3` in 3D = 21 steps, matching `sim3d_vol_extrap_128_long`'s
-     actual inference schedule). Records per-step residual angle/tilt and the first arrival step at which the
-     view enters <= 15 deg of upright (among views that converge to <= 15 deg at the end of descent).
-  2. Panel d (Non-circular Shepard generalization test, 3 seeds): behavioural decision consistency
-     P(y_hat(x_{gamma, theta}) == y_hat(x_{0, 0})) plotted against internal canonical feature distance
-     d = ||h(W(u_hat) x_{gamma, theta}) - h(W(u_hat) x_{0, 0})||_2 / mean ||h(W(u_hat) x_{0, 0})||_2
-     across unmodelled 2D shear gamma in [0, 1.2] at 0 deg (upright) and 120 deg (OOD rotation, 4-start
-     canonicalization), comparing 1-parameter exponential exp(-k1 * d) and Gaussian exp(-k2 * d^2) fits
-     constrained through (0, 1).
+    uv run python -m analysis.measure.psychophysics
 
-Run from `energen/`:
-    MPLCONFIGDIR=/tmp/mplcache .venv/bin/python writing/report/figures/measure_psychophysics.py
+Writes analysis/inputs/measurements/psychophysics.npz. Runs on the CPU (about 14 minutes): the report's numbers were
+measured there, and MPS moves the 2D arrival steps by up to 0.4.
+
+  1. Arrival (panel a; keys angles_2d, tilts_3d, first_arr_*): one descent
+     from upright, never stopped early. In 2D the annealed model (annealed_supervised, MNIST) descends from u = 0
+     through all 10 levels (30 steps) on views rotated by a given angle; in 3D the volumetric model
+     (sim3d_vol_extrap_128_long) descends from R = I from level `descend_from` = 3 (21 steps), as in its own test, on
+     held-out objects at a given tilt. Kept: the first step at which the view is within 15 degrees of upright, as
+     the mean over the views that end within 15 degrees, per seed and angle.
+  2. Sheared digits (panel b; keys bin_d_*, bin_same_*, k_*, r2_*): how often a sheared
+     digit is read as the clean one, P(y_hat(x_{gamma, theta}) == y_hat(x_{0, 0})), against the distance of the two in
+     the model's features after the descent, d = ||h(W(u_hat) x_{gamma, theta}) - h(W(u_hat) x_{0, 0})||_2 divided by
+     the mean ||h(W(u_hat) x_{0, 0})||_2, for a shear gamma in [0, 1.2] (a change the model has no parameter for) at
+     0 degrees and at 120 degrees (outside the training range, four starts). Kept per seed in nine bins of the
+     distance (bin_d_<angle>, bin_same_<angle>), with the fits through (0, 1) of their means: exponential
+     exp(-k1 d) and Gaussian exp(-k2 d^2).
 """
 from __future__ import annotations
 
 import json
 import math
-import sys
 import time
-from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 
-ENERGEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ENERGEN))
+from ebm import utils
+from ebm.annealed import any_class, build as build_ann, probe_images, slope
+from ebm.annealed.warp import OWNS, left_over
+from ebm.config import Config
+from ebm.data.transforms import disc_mask
+from ebm.rot3d import model as rot3d, sim3, views as V
+from ebm.rot3d.eval import test_objects
 
-from ebm import utils  # noqa: E402
-from ebm.annealed import any_class, build as build_ann, descend as descend_ann, probe_images, slope  # noqa: E402
-from ebm.annealed.warp import OWNS, left_over  # noqa: E402
-from ebm.config import Config  # noqa: E402
-from ebm.data.transforms import disc_mask  # noqa: E402
-from ebm.rot3d import model as rot3d, sim3, views as V  # noqa: E402
-from ebm.rot3d.eval import test_objects  # noqa: E402
+from .. import paths
 
-# Avoid Apple Silicon E-core OpenMP contention on small conv batches (matches demo/live.py)
+# Avoid Apple Silicon E-core OpenMP contention on small conv batches
 torch.set_num_threads(4)
+
+ANNEALED = paths.CLUSTER / "mnist/models/annealed_supervised"
+VOLUMETRIC = paths.CLUSTER / "sim3d/sim3d_vol_extrap_128_long"
+MODELNET = paths.DATASETS / "ModelNet10"
 
 DEG = math.pi / 180.0
 SEEDS = (0, 1, 2)
@@ -87,15 +92,12 @@ def measure_2d_chronometry(dev: torch.device) -> dict[str, np.ndarray]:
     t0 = time.perf_counter()
     n_ang = len(ABS_ANGLES_2D)
     first_arr = np.zeros((len(SEEDS), n_ang))
-    conv_share = np.zeros((len(SEEDS), n_ang))
-    step_medians = np.zeros((len(SEEDS), n_ang, 31))
 
     signs = torch.where(torch.arange(N_2D) % 2 == 0, 1.0, -1.0).to(dev)
 
     for s in SEEDS:
-        run = ENERGEN / f"experiments/cluster/mnist/models/annealed_supervised/seed{s}"
+        run = ANNEALED / f"seed{s}"
         cfg = Config.from_yaml(run / "config.yaml")
-        cfg.data.root = str(ENERGEN / "data")
         net, warp, sigma = build_ann(cfg, dev)
         utils.load_checkpoint(run / "checkpoints/last.pt", net)
         net.eval()
@@ -120,9 +122,7 @@ def measure_2d_chronometry(dev: torch.device) -> dict[str, np.ndarray]:
                     rem_list.append(left_over(q, u * warp.unit)[:, 0].abs().cpu().numpy() / DEG)
 
             rem_arr = np.stack(rem_list, axis=1)  # [N_2D, 31]
-            step_medians[s, i] = np.median(rem_arr, axis=0)
             ok = rem_arr[:, -1] <= ARRIVAL_DEG
-            conv_share[s, i] = float(ok.mean())
             first_arr[s, i] = float((rem_arr[ok] <= ARRIVAL_DEG).argmax(axis=1).mean())
 
         print(
@@ -134,26 +134,21 @@ def measure_2d_chronometry(dev: torch.device) -> dict[str, np.ndarray]:
     return {
         "angles_2d": np.array(ABS_ANGLES_2D, dtype=float),
         "first_arr_2d": first_arr,
-        "conv_share_2d": conv_share,
-        "step_medians_2d": step_medians,
     }
 
 
 def measure_3d_chronometry(dev: torch.device) -> dict[str, np.ndarray]:
     t0 = time.perf_counter()
-    meta = json.loads((ENERGEN / "data/ModelNet10/cloud.json").read_text())
-    pts = np.load(ENERGEN / "data/ModelNet10/cloud_points.npy", mmap_mode="r")
-    nrm = np.load(ENERGEN / "data/ModelNet10/cloud_normals.npy", mmap_mode="r")
+    meta = json.loads((MODELNET / "cloud.json").read_text())
+    pts = np.load(MODELNET / "cloud_points.npy", mmap_mode="r")
+    nrm = np.load(MODELNET / "cloud_normals.npy", mmap_mode="r")
     top_vec = torch.tensor(V.TOP, device=dev)
 
     n_t = len(TILTS_3D)
     first_arr_3d = np.zeros((len(SEEDS), n_t))
-    stay_arr_3d = np.zeros((len(SEEDS), n_t))
-    conv_share_3d = np.zeros((len(SEEDS), n_t))
-    step_medians_3d = np.zeros((len(SEEDS), n_t, 22))  # 0 + 7 levels * 3 steps = 22
 
     for s in SEEDS:
-        run = ENERGEN / f"experiments/cluster/sim3d/sim3d_vol_extrap_128_long/seed{s}"
+        run = VOLUMETRIC / f"seed{s}"
         cfg = Config.from_yaml(run / "config.yaml")
         a = cfg.rot3d
         net = rot3d.build(10, a).to(dev)
@@ -207,14 +202,9 @@ def measure_3d_chronometry(dev: torch.device) -> dict[str, np.ndarray]:
                     ut = ut - w[j] * gt
                     rem_list.append(cur_tilt(R))
 
-            rem_arr = np.stack(rem_list, axis=1)  # [N_3D, 22]
-            step_medians_3d[s, i] = np.median(rem_arr, axis=0)
+            rem_arr = np.stack(rem_list, axis=1)  # [N_3D, 22]: 0 + 7 levels * 3 steps
             ok = rem_arr[:, -1] <= ARRIVAL_DEG
-            conv_share_3d[s, i] = float(ok.mean())
             first_arr_3d[s, i] = float((rem_arr[ok] <= ARRIVAL_DEG).argmax(axis=1).mean())
-            stay_arr_3d[s, i] = float(
-                np.mean([next(t for t in range(rem_arr.shape[1]) if (row[t:] <= ARRIVAL_DEG).all()) for row in rem_arr[ok]])
-            )
 
         print(
             f"[3D seed {s} | {time.perf_counter()-t0:.1f}s] first<=15°: "
@@ -225,9 +215,6 @@ def measure_3d_chronometry(dev: torch.device) -> dict[str, np.ndarray]:
     return {
         "tilts_3d": np.array(TILTS_3D, dtype=float),
         "first_arr_3d": first_arr_3d,
-        "stay_arr_3d": stay_arr_3d,
-        "conv_share_3d": conv_share_3d,
-        "step_medians_3d": step_medians_3d,
     }
 
 
@@ -236,36 +223,27 @@ def measure_shepard(dev: torch.device) -> dict[str, np.ndarray]:
     t0 = time.perf_counter()
     n_sh = len(SHEARS)
     n_bins = 9  # (d=0) + 8 equal-count positive-distance quantile bins = 9 clean curve points
-    dist_0 = np.zeros((len(SEEDS), n_sh))
-    dist_120 = np.zeros((len(SEEDS), n_sh))
-    same_0 = np.zeros((len(SEEDS), n_sh))
-    same_120 = np.zeros((len(SEEDS), n_sh))
-    acc_0 = np.zeros((len(SEEDS), n_sh))
-    acc_120 = np.zeros((len(SEEDS), n_sh))
-    cos_0 = np.zeros((len(SEEDS), n_sh))
-    cos_120 = np.zeros((len(SEEDS), n_sh))
-
+    # per digit and shear, before the binning below: the distance and whether the digit is read as the clean one
     raw_d_0 = np.zeros((len(SEEDS), N_SHEP, n_sh))
     raw_d_120 = np.zeros((len(SEEDS), N_SHEP, n_sh))
     raw_same_0 = np.zeros((len(SEEDS), N_SHEP, n_sh))
     raw_same_120 = np.zeros((len(SEEDS), N_SHEP, n_sh))
 
     for s in SEEDS:
-        run = ENERGEN / f"experiments/cluster/mnist/models/annealed_supervised/seed{s}"
+        run = ANNEALED / f"seed{s}"
         cfg = Config.from_yaml(run / "config.yaml")
-        cfg.data.root = str(ENERGEN / "data")
         S_starts = 4
         net, warp, sigma = build_ann(cfg, dev)
         utils.load_checkpoint(run / "checkpoints/last.pt", net)
         net.eval()
 
         imgs = probe_images(cfg, "test", dev)
-        x, y = imgs.x[:N_SHEP], imgs.y[:N_SHEP]
+        x = imgs.x[:N_SHEP]
         B, K = len(x), len(sigma)
         last = torch.full((B,), K - 1, dtype=torch.long, device=dev)
 
         def canon_eval(v: torch.Tensor):
-            # Vectorized 4-start descent (verified 0.00e+00 identical to ebm.annealed.descend)
+            # the four-start descent of ebm.annealed.descend, all starts in one batch
             vs = v.repeat(S_starts, 1, 1, 1)
             u = torch.zeros(S_starts * B, 5, device=dev)
             for j in range(S_starts):
@@ -288,25 +266,19 @@ def measure_shepard(dev: torch.device) -> dict[str, np.ndarray]:
         ref_feat, ref_pred = canon_eval(shear_and_rotate(x, 0.0, 0.0))
         ref_norm = float(ref_feat.norm(dim=1).mean().item())
 
-        for deg, d_arr, sm_arr, ac_arr, cs_arr, rd_arr, rs_arr in [
-            (0.0, dist_0, same_0, acc_0, cos_0, raw_d_0, raw_same_0),
-            (120.0, dist_120, same_120, acc_120, cos_120, raw_d_120, raw_same_120),
-        ]:
+        for deg, rd_arr, rs_arr in [(0.0, raw_d_0, raw_same_0), (120.0, raw_d_120, raw_same_120)]:
             for i, g in enumerate(SHEARS):
                 feat, pred = canon_eval(shear_and_rotate(x, float(g), deg))
                 di = ((feat - ref_feat).norm(dim=1) / ref_norm).cpu().numpy()
                 si = (pred == ref_pred).float().cpu().numpy()
                 rd_arr[s, :, i] = di
                 rs_arr[s, :, i] = si
-                d_arr[s, i] = float(di.mean())
-                sm_arr[s, i] = float(si.mean())
-                ac_arr[s, i] = float((pred == y).float().mean().item())
-                cs_arr[s, i] = float(F.cosine_similarity(feat, ref_feat, dim=1).mean().item())
 
+        same_0, same_120 = raw_same_0[s].mean(0), raw_same_120[s].mean(0)
         print(
             f"[Shepard seed {s} | {time.perf_counter()-t0:.1f}s] P(same) at gamma=0 (0° vs 120°): "
-            f"{same_0[s,0]:.3f} vs {same_120[s,0]:.3f} | gamma=0.6: {same_0[s,4]:.3f} vs {same_120[s,4]:.3f} | "
-            f"gamma=1.2: {same_0[s,8]:.3f} vs {same_120[s,8]:.3f}",
+            f"{same_0[0]:.3f} vs {same_120[0]:.3f} | gamma=0.6: {same_0[4]:.3f} vs {same_120[4]:.3f} | "
+            f"gamma=1.2: {same_0[8]:.3f} vs {same_120[8]:.3f}",
             flush=True,
         )
 
@@ -342,19 +314,6 @@ def measure_shepard(dev: torch.device) -> dict[str, np.ndarray]:
     print(f"[Shepard binned fits] Exp e^(-{k_exp:.2f} d): R^2 = {r2_exp:.3f} | Gauss e^(-{k_gauss:.2f} d^2): R^2 = {r2_gauss:.3f}", flush=True)
 
     return {
-        "shears": SHEARS,
-        "dist_0": dist_0,
-        "dist_120": dist_120,
-        "same_0": same_0,
-        "same_120": same_120,
-        "acc_0": acc_0,
-        "acc_120": acc_120,
-        "cos_0": cos_0,
-        "cos_120": cos_120,
-        "raw_d_0": raw_d_0,
-        "raw_d_120": raw_d_120,
-        "raw_same_0": raw_same_0,
-        "raw_same_120": raw_same_120,
         "bin_d_0": bin_d_0,
         "bin_same_0": bin_same_0,
         "bin_d_120": bin_d_120,
@@ -368,15 +327,13 @@ def measure_shepard(dev: torch.device) -> dict[str, np.ndarray]:
 
 def main() -> None:
     dev = torch.device("cpu")   # the numbers of the report were measured on the CPU; MPS moves the 2D arrival steps by up to 0.4
-    print(f"Running 3-seed psychophysics rebuild on {dev}...", flush=True)
-    path = ENERGEN / "results/psychophysics/rebuilt_chronometry_shepard.npz"
-    shepard_only = "--shepard-only" in sys.argv and path.exists()
-    out = dict(np.load(path)) if shepard_only else {}
-    fns = (measure_shepard,) if shepard_only else (measure_2d_chronometry, measure_3d_chronometry, measure_shepard)
-    for fn in fns:
+    path = paths.MEASUREMENTS / "psychophysics.npz"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for fn in (measure_2d_chronometry, measure_3d_chronometry, measure_shepard):
         out.update(fn(dev))
-        np.savez(path, **out)
-    print(f"Wrote {path}", flush=True)
+    np.savez(path, **out)
+    print(f"wrote {path}", flush=True)
 
 
 if __name__ == "__main__":

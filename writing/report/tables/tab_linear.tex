@@ -1,0 +1,16 @@
+% written by analysis/build; regenerate rather than edit
+\begin{tabular}{lccrccrccrccr}
+\toprule
+ & \multicolumn{3}{c}{MNIST} & \multicolumn{3}{c}{Fashion-MNIST} & \multicolumn{3}{c}{KMNIST} & \multicolumn{3}{c}{CIFAR-10} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10} \cmidrule(lr){11-13}
+ & in & out & \multicolumn{1}{c}{$\Delta$} & in & out & \multicolumn{1}{c}{$\Delta$} & in & out & \multicolumn{1}{c}{$\Delta$} & in & out & \multicolumn{1}{c}{$\Delta$} \\
+\midrule
+CNN (same views) & & & & & & & & & & & & \\
+\quad classification layer & \textbf{98.5} & 53.3 & $-45.2$ & \textbf{88.7} & 20.8 & $-67.9$ & \textbf{92.2} & 23.2 & $-69.0$ & \textbf{61.5} & \textbf{36.6} & $-24.9$ \\
+\quad exemplar read-out & 90.6 & 40.7 & $-49.9$ & 63.8 & 14.7 & $-49.1$ & 73.1 & 15.9 & $-57.2$ & 43.8 & 27.0 & $-16.8$ \\
+\addlinespace[2pt]
+Linear model & & & & & & & & & & & & \\
+\quad supervised prototypes & 96.6 & 66.6 & $-30.0$ & 84.0 & 55.0 & $-29.0$ & 68.9 & 25.6 & $-43.3$ & 32.7 & 19.9 & $-12.8$ \\
+\quad exemplar read-out & 91.0 & \textbf{90.6} & $-0.4$ & 74.8 & \textbf{70.3} & $-4.5$ & 74.2 & \textbf{72.0} & $-2.2$ & 22.8 & 22.6 & $-0.2$ \\
+\bottomrule
+\end{tabular}
