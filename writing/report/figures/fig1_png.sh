@@ -1,5 +1,6 @@
 #!/bin/sh
-# Rebuild the PNG previews of Figure 1(a), 1(b), 1(c) and of the joint model's figure from the same TikZ sources the paper inputs.
+# Rebuild the PDF and PNG previews of fig1a_square, fig1b_architecture (Fig. 3 of the report), fig1c_annealed (not in the report,
+# read by the slides) and fig8_joint (Fig. 4) from the same TikZ sources the paper inputs.
 cd "$(dirname "$0")" || exit 1
 mkdir -p build
 for f in fig1a_square fig1b_architecture fig1c_annealed fig8_joint; do

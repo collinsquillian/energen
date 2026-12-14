@@ -1,20 +1,25 @@
 % Figure: Linear Latent Model (a) commutative square and (b) architecture (Fig 1c removed).
 \input{figures/fig1_styles}
 \newcommand{\figonescale}{1.24}
+% Panel a is centred on the height of panel b; both boxes end at the same foot, so the two captions stay level.
+\newsavebox{\squarebox}
+\newsavebox{\archbox}
 \begin{figure*}[t]
   \centering
+  \sbox{\squarebox}{\scalebox{\figonescale}{\input{figures/fig1a_square.tikz}}}%
+  \sbox{\archbox}{\scalebox{\figonescale}{\input{figures/fig1b_architecture.tikz}}}%
   \begin{subfigure}[b]{0.42\linewidth}
     \centering
-    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1a_square.tikz}}}
+    \parbox[b][\dimexpr\ht\archbox+\dp\archbox\relax][c]{\linewidth}{\makebox[\linewidth][c]{\usebox{\squarebox}}}
     \caption{The commutative square.}
     \label{fig:square-a}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.55\linewidth}
     \centering
-    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1b_architecture.tikz}}}
+    \makebox[\linewidth][c]{\usebox{\archbox}}
     \caption{The same model as an architecture.}
     \label{fig:square-b}
   \end{subfigure}
-  \caption{\textbf{Equivariant latent transport in the linear model.} Whatever transformation $t_{ab}$ an object undergoes between views $x_a$ and $x_b$, the change between its latent encodings $z_a$ and $z_b$ follows a shared linear matrix operator $\rho(t_{ab})$. Colours mark the encoder $f_\theta$ (blue), decoder $g_\psi$ (orange), group action $\rho(t)$ (violet), and training losses (red): $\mathcal{L}_{\text{auto}}$ reconstructs $x_a$ from $z_a$, $\mathcal{L}_{\text{trans}}$ aligns $\rho(t_{ab})z_a$ with $z_b$, and $\mathcal{L}_{\text{pred}}$ reconstructs $x_b$ from the transported code $\rho(t_{ab})z_a$.}
+  \caption{\textbf{Equivariant latent transport in the linear model.} A transformation $t_{ab}$ between two views $x_a$ and $x_b$ acts on their latents as a shared linear map $\rho(t_{ab})$. Colors mark the encoder $f_\theta$ (blue), the decoder $g_\psi$ (orange), the latent action $\rho(t)$ (violet) and the three training losses (red): reconstructing a view from its latent ($\mathcal{L}_{\text{auto}}$), matching the transported latent to that of the second view ($\mathcal{L}_{\text{trans}}$) and decoding the second view from it ($\mathcal{L}_{\text{pred}}$).}
   \label{fig:square}
 \end{figure*}

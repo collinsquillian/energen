@@ -1,4 +1,5 @@
-% Volumetric Sim(3) latent EBM as an architecture (left) and multi-start canonicalization on S^2 (right).
+% Volumetric Sim(3) latent EBM as an architecture, as on the slides: without the sphere of starts and the read-out of the
+% class that it carried until 2026-12-12.
 % Needs fig1_styles.tex. Same colours as Figure 1: blue networks, orange decoder, violet transformation, red losses.
 \def\mugabove#1{%
   \begin{scope}[rotate=#1, scale=0.72]
@@ -20,10 +21,7 @@
 }
 \begin{tikzpicture}[sq,
     fe/.style={draw=black!60, fill=black!5, rounded corners=2pt, inner sep=2.5pt, line width=0.5pt},
-    upd/.style={->, line width=0.6pt, violet!70!black, rounded corners=3pt},
-    dot/.style={circle, fill=violet!70!black, inner sep=0pt, minimum size=2.6pt},
-    hid/.style={circle, draw=violet!45, fill=white, inner sep=0pt, minimum size=2.4pt, line width=0.4pt},
-    path/.style={-{Latex[length=3.2pt]}, line width=0.5pt, violet!70!black, shorten >=0.6pt}]
+    upd/.style={->, line width=0.6pt, violet!70!black, rounded corners=3pt}]
   % ---- architecture ----
   % 128x128 RGB view tilted out of plane, zoomed and shifted
   \draw[fill=white, line width=0.5pt] (-0.33,0.27) rectangle (0.33,0.93);
@@ -51,7 +49,6 @@
   \foreach \i/\l/\c in {0/0.34/black!30, 1/0.24/black!30, 2/0.08/blue!55!black, 3/0.30/black!30, 4/0.20/black!30}
     \fill[\c] (5.54,{0.96-0.16*\i}) rectangle ++(\l,-0.10);
   \draw[flow] (h) -- (5.48,0.60);
-  \node[below=0pt] at (5.84,0.17) {\scriptsize $\hat y=\arg\min_c E_\theta$};
   % Free energy F_theta(x, g, tau_k)
   \node[fe] (F) at (7.32,0.60) {\footnotesize $F_\theta(x,g,\tau_k)$};
   \draw[flow] (5.96,0.60) -- (F);
@@ -71,36 +68,4 @@
   \draw[cmp] (F) -- (lf);
   \node[loss] (ls) at (8.84,-0.16) {$\mathcal{L}_{\text{slope}}$};
   \draw[cmp] (7.32,-0.16) -- (ls);
-  % ---- multi-start canonicalization on S^2 ----
-  \begin{scope}[shift={(11.45,0.60)}, scale=1.14]
-    \draw[line width=0.5pt, black!60, fill=black!3] (0,0) circle (1);
-    \begin{scope}
-      \clip (0,0) circle (1);
-      \fill[blue!14] (0,0.814) ellipse[x radius=0.5, y radius=0.171];
-      \fill[blue!14] (-0.389,0.814) rectangle (0.389,1.1);
-    \end{scope}
-    \draw[line width=0.4pt, blue!55!black] (-0.389,0.921) arc[start angle=141.2, end angle=398.8, x radius=0.5, y radius=0.171];
-    \draw[line width=0.4pt, black!45] (-1,0) arc[start angle=180, end angle=360, x radius=1, y radius=0.342];
-    \draw[line width=0.4pt, black!45, densely dotted] (1,0) arc[start angle=0, end angle=180, x radius=1, y radius=0.342];
-    \draw[line width=0.5pt, black!60] (0,0) circle (1);
-    \node[hid] (h1) at (0.45,0.42) {};
-    \node[hid] (h2) at (-0.22,0.1) {};
-    \draw[path, violet!45, densely dotted] (h1) to[bend right=15] (0.2,0.9);
-    \draw[path, violet!45, densely dotted] (h2) to[bend left=10] (-0.2,0.8);
-    \node[dot] (s1) at (0.78,0.2) {};
-    \node[dot] (s2) at (-0.62,0.3) {};
-    \node[dot] (s3) at (0.25,-0.5) {};
-    \node[dot] (s4) at (-0.5,-0.62) {};
-    \node[dot] (a1) at (0.12,0.84) {};
-    \node[dot] (a2) at (-0.1,0.88) {};
-    \node[dot] (a3) at (0.02,0.76) {};
-    \node[dot] (b4) at (-0.12,-0.8) {};
-    \draw[path] (s1) to[bend right=22] (a1);
-    \draw[path] (s2) to[bend left=20] (a2);
-    \draw[path] (s3) to[bend right=12] (a3);
-    \draw[path] (s4) to[bend right=18] (b4);
-    \draw[line width=0.5pt, red!60!black] (b4) circle (0.075);
-    \node[right=1pt, text=red!60!black] at (b4.east) {$g^{-}$};
-  \end{scope}
-  \node[lbl, anchor=east] at (10.86,1.66) {$30^\circ$};
 \end{tikzpicture}

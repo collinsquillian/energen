@@ -33,27 +33,32 @@
 \setcounter{topnumber}{2}
 \setcounter{bottomnumber}{2}
 \setcounter{totalnumber}{3}
-\setcounter{dbltopnumber}{1}
+\setcounter{dbltopnumber}{1}   % at most one float across both columns at the head of a page (and one at its foot, see stfloats below)
 \renewcommand{\topfraction}{0.74}
 \renewcommand{\bottomfraction}{0.68}
 \renewcommand{\dbltopfraction}{0.72}
 \renewcommand{\textfraction}{0.18}
 \renewcommand{\floatpagefraction}{0.85}
 \renewcommand{\dblfloatpagefraction}{0.85}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{13pt plus 2pt minus 2pt}      % between a float (with its caption) and the text of its column
+\setlength{\dbltextfloatsep}{13pt plus 2pt minus 2pt}   % the same for a float across both columns
+% Extra room above a float at the foot of a column, where the text runs straight into the figure: the first line of every
+% float declared with [b]. (\textfloatsep alone would add the same room below the floats at the head of a page.)
+\newcommand{\abovebottomfloat}{\vspace*{7pt}}
 \usepackage[super,sort&compress]{natbib}
 \usepackage[colorlinks,allcolors=blue!45!black]{hyperref}
 \usepackage{cleveref}          % load after hyperref
 \usepackage{stfloats}          % enables [b] bottom double-column floats for balanced pages
+\setcounter{dblbotnumber}{1}   % one at the foot, so that two floats across both columns never stand directly on each other
 \usepackage{flushend}          % equal columns on the last page
 
 % ---- macros -------------------------------------------------
 \newcommand{\Egy}{E_\theta}                 % energy function
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
-\graphicspath{{figures/}}   % fig_landscape.pdf and fig_annealed.pdf are written here by ../interim/results.py (rebuild.sh, RESULTS_OUT)
-\input{figures/numbers}   % the numbers quoted in Section 4.1, written by ../interim/results.py from experiments/cluster (rebuild.sh)
+\graphicspath{{figures/}}   % the data figures are written here by analysis/build (bash analysis/rebuild.sh)
+\input{figures/numbers_results}   % the numbers of Section 4, written by analysis/build/numbers_results.py
+\input{figures/numbers}   % the numbers of Sections 4.1 and 4.2, written by analysis/build/numbers.py
 
 % ---- headings: sans-serif, bold, left-aligned ----------------
 % Numbered here, unlike in the midterm and interim reports: the text refers to its sections by number.
@@ -68,9 +73,17 @@
 \captionsetup{font=small, labelfont={bf,sf}, labelsep=bar, justification=justified, singlelinecheck=false}
 \renewcommand{\figurename}{Fig.}
 \captionsetup[subfigure]{font=footnotesize, labelfont=md, labelsep=space, justification=centering, singlelinecheck=true}
+% One name per kind of reference, capitalised, whether it is cited with \cref or \Cref: Fig. 5, Table 1, Section 3.1,
+% Equation (2). Figures are "Fig." as in their captions.
 \crefname{figure}{Fig.}{Figs.}
-\Crefname{figure}{Figure}{Figures}
-\crefname{equation}{equation}{equations}
+\Crefname{figure}{Fig.}{Figs.}
+\crefname{table}{Table}{Tables}
+\Crefname{table}{Table}{Tables}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+\crefname{subsection}{Section}{Sections}
+\Crefname{subsection}{Section}{Sections}
+\crefname{equation}{Equation}{Equations}
 \Crefname{equation}{Equation}{Equations}
 
 % ---- references: Nature format --------------------------------
@@ -111,7 +124,8 @@
   {Training for and Probing Generalizing Invariances in Energy-Based Models}
   {Jonas Witt}
   {\metaline{Individual project}{Final report}\\
-   \metaline{PHYS-240 / Neuro 240, Harvard University}{\reportdate}}
+   \metaline{PHYS-240 / Neuro 240, Harvard University}{\reportdate}\\[3pt]
+   \metaline{\href{https://github.com/collinsquillian/energen}{github.com/collinsquillian/energen}}{}}
 
 \begin{summary}
 \input{sections/00_abstract}
@@ -119,7 +133,7 @@
 \vspace{6pt}
 }]
 
-% Sections as the course asks for them (grading/): introduction, related work, methods, results,
+% Sections as the course asks for them: introduction, related work, methods, results,
 % discussion and conclusion, AI reflection. The numbers of the files are older than this order.
 \input{sections/01_intro}           % 1 Introduction
 \input{sections/02_related}         % 2 Background and Related Work

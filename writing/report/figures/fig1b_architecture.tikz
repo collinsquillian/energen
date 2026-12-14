@@ -1,4 +1,5 @@
-% Figure 1(b): the same model as an architecture. Needs fig1_styles.tex.
+% The linear model as an architecture: Fig. 3b of the final report (fig1_square.tex), Fig. 1b of the midterm report.
+% Needs fig1_styles.tex.
 \begin{tikzpicture}[sq]
   % views
   \pic at (0,1.1)  {image=15};

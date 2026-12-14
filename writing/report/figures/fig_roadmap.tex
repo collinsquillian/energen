@@ -1,9 +1,8 @@
 % Figure 1: Three-stage roadmap from analytical frequency damping to learned 2D and 3D energy landscapes.
 \begin{figure*}[!t]
   \centering
-  \includegraphics[width=\textwidth]{fig_roadmap.pdf}
+  \includegraphics[width=\textwidth]{fig_roadmap}
   \vspace{-4pt}
-  \caption{\textbf{Three-stage progression from analytical frequency damping to learned 3D latent landscapes.} \textbf{1}, For planar rotation, analytical damping $D_\sigma = e^{\sigma^2 A^2 / 2}$ directly attenuates high-frequency harmonic modes ($m$) of a linear latent $z = f_\theta(x)$ by $e^{-\sigma^2 m^2 / 2}$ before progressively restoring them as $\sigma \to 0^\circ$ (\Cref{sec:inference}). \textbf{2}, Because non-commuting 2D warps preclude Fourier block-diagonalization, score matching \citep{du2024ired} learns coarse-to-fine energy landscapes $F_\theta^k$ over explicit pixel warps $W(u)x$ (\Cref{sec:annealed}). \textbf{3}, Under 3D self-occlusion, our synthesis (\Cref{sec:joint}) moves learned coarse-to-fine landscapes $F_\theta^\tau$ into an $8^3$ volumetric latent $W_g V$.}
+  \caption{\textbf{Three models, from computed to learned energy landscapes.} \textbf{1}, For a single rotation, the linear latent model smooths its energy analytically and restores the fine detail stage by stage (\cref{sec:inference}). \textbf{2}, For combined rotation, zoom and shift, the smoothed landscapes are learned by score matching over a warp of the image (\cref{sec:annealed}). \textbf{3}, For 3D objects, the learned landscapes move into a volumetric latent, where a rotation in depth can be undone (\cref{sec:joint}).}
   \label{fig:roadmap}
-  \vspace{-5pt}
 \end{figure*}

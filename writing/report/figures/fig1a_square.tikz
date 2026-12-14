@@ -1,4 +1,5 @@
-% Figure 1(a): the commutative square. Needs fig1_styles.tex.
+% The commutative square of the linear model: Fig. 3a of the final report (fig1_square.tex), Fig. 1a of the midterm report.
+% Needs fig1_styles.tex.
 \begin{tikzpicture}[sq, font=\footnotesize, line width=0.8pt, bezier bounding box,
     lbl/.style={font=\footnotesize, text=black!65},
     loss/.style={draw=red!60!black, fill=red!10, rounded corners=2pt, inner sep=2.5pt, line width=0.6pt, font=\footnotesize}]

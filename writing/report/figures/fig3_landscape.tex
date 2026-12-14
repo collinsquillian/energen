@@ -1,9 +1,10 @@
-% Single-column mug energy landscape (TikZ), placed at bottom right of page 2.
+% Fig. 2 of the report: the mug's energy landscape (TikZ), a single-column float at the foot of a page.
 \input{figures/fig1_styles}
 \begin{figure}[!b]
+  \abovebottomfloat
   \centering
   \resizebox{0.97\columnwidth}{!}{\input{figures/fig3_landscape.tikz}}
   \vspace{-3pt}
-  \caption{\textbf{Joint inference of class and pose.} On a $+135^\circ$-rotated mug $x$, reading out at $t=0$ picks the wrong class ($c_{\text{bag}}$, dashed grey), whose handle-on-top minimum at $-45^\circ$ is only a partial match. Minimizing $\Egy(x,t,c_y)$ jointly over $(y,t)$ crosses below $c_{\text{bag}}$ to recover $(\hat y=\text{mug},\,\hat t=-135^\circ)$.}
+  \caption{\textbf{Joint inference of class and pose.} For a mug rotated by $135^\circ$, reading the class at $t=0$ picks the wrong class (bag, dashed). Minimizing the energy jointly over the class and the rotation $t$ reaches the lower minimum of the correct class and returns both the class and the pose $(\hat y,\hat t)$.}
   \label{fig:landscape}
 \end{figure}

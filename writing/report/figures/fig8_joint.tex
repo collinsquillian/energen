@@ -1,7 +1,7 @@
 % Volumetric Sim(3) latent EBM schematic (TikZ), sharing styles with Figure 1.
 \begin{figure*}[t]
   \centering
-  \resizebox{0.97\textwidth}{!}{\input{figures/fig8_joint.tikz}}
-  \caption{\textbf{Annealed 3D volumetric $\mathrm{Sim}(3)$ latent energy model.} Encoder $f_\theta$ lifts image $x$ once into an $8^3$ volumetric latent $V$, resampled under candidate pose $g=(R,s,u)\in\mathrm{Sim}(3)$ via trilinear warp $W_g$. Cylindrical $C_{12}$-pooled readout $h_\theta$ at smoothing scale $\tau_k$ outputs class energies ($\hat y=\arg\min_c E_\theta$) and free energy $F_\theta(x,g,\tau_k)$ for Lie-group descent. Paired views supervise 3D equivariance ($\mathcal{L}_{\text{pair}}$), score matching ($\mathcal{L}_{\text{slope}}$) and contrastive/margin ranking against non-upright minima $g^-$ ($\mathcal{L}_{\text{rank}}$) shape the basin, and $\mathcal{L}_{\text{cls}}$ supervises class readout on upright poses ($\le 30^\circ$, blue cap on $S^2$ at right).}
+  \resizebox{0.76\textwidth}{!}{\input{figures/fig8_joint.tikz}}
+  \caption{\textbf{The volumetric model.} The encoder $f_\theta$ lifts an image once into a volumetric latent $V$. A candidate pose $g$ (rotation, zoom and shift) resamples it to $W_gV$, and the readout $h_\theta$ returns one energy per class and the free energy $F_\theta$ that the descent over $g$ follows. Pairs of views train the latent to be equivariant ($\mathcal{L}_{\text{pair}}$), $\mathcal{L}_{\text{slope}}$ and $\mathcal{L}_{\text{rank}}$ shape the landscape around upright, and class labels are given on upright views only ($\mathcal{L}_{\text{cls}}$).}
   \label{fig:joint}
 \end{figure*}

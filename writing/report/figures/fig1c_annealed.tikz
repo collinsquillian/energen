@@ -1,5 +1,6 @@
-% Figure 1(c): the annealed model as an architecture (left) and its learned landscapes (right).
-% Needs fig1_styles.tex. Same colours as (b): blue network, violet transformation, red losses.
+% The annealed model as an architecture (left) and its learned landscapes (right). Not in the final report; the slides
+% use it (../slides/sync-figures.sh) and the interim report's fig_architecture.tikz is drawn after its left part.
+% Needs fig1_styles.tex. Same colours as fig1b_architecture.tikz: blue network, violet transformation, red losses.
 \begin{tikzpicture}[sq,
     warp/.style={actcol, fill=violet!12, minimum size=6.6mm, inner sep=0pt, line width=0.5pt,
                  font=\scriptsize, text=violet!70!black},
