@@ -189,12 +189,10 @@ def test_less_supervised_run_ends_with_one_validation_against_exemplars(official
 # --- report and command line -------------------------------------------------
 
 def test_report_is_built_from_the_records(trained, tmp_path):
-    written = report([trained], "val", tmp_path / "results", paper=tmp_path / "paper")
+    written = report([trained], "val", tmp_path / "results")
     assert sorted(p.name for p in written) == ["accuracy_val.pdf", "accuracy_val.tex", "error_val.pdf",
                                                "steps_val.pdf", "tracking_val.pdf", "training_tiny.pdf"]
     assert all(p.stat().st_size > 500 for p in written if p.suffix == ".pdf")
-    assert (tmp_path / "paper/figures/accuracy_val.pdf").exists()
-    assert (tmp_path / "paper/tables/accuracy_val.tex").exists()
     acc = aggregate(trained.selected("val"), ["readout", "tag"]).set_index(["readout", "tag"]).accuracy
     table = (tmp_path / "results/tables/accuracy_val.tex").read_text()
     row = next(line for line in table.splitlines() if line.startswith("tiny"))

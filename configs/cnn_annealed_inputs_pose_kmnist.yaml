@@ -1,4 +1,4 @@
-# KMNIST: configs/cnn_annealed_inputs_pose.yaml with only dataset and name changed.
+# KMNIST: configs/cnn_annealed_inputs_pose.yaml with only dataset, name and group changed.
 # Plain CNN baseline for the annealed model on MNIST, trained on what the annealed network is
 # shown: the views of configs/annealed_supervised.yaml un-warped by their answer plus the noise
 # of a random level (ebm/annealed/losses.py draw), about a fifth of them beyond the spans.
@@ -25,7 +25,7 @@ data:                         # only the fields below are read
   root: ./data
   canvas: 32
   mask: circular
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2                  # every pixel of a view is the mean of 2 x 2 points
   smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
   val_size: 5000

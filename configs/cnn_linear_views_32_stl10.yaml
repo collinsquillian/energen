@@ -22,7 +22,7 @@ data:
   root: ./data
   canvas: 32                # STL-10: pixels a side; the 96 x 96 photos are reduced to it
   mask: circular              # circular | none; the same disc on every view
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2
   smooth: 0.5
   val_size: 500               # STL-10: of the 5,000 labelled training images

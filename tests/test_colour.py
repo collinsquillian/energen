@@ -1,7 +1,6 @@
 """Colour images (CIFAR-10) go through every family as grey ones do, with three channels."""
 from __future__ import annotations
 
-import gzip
 import hashlib
 import io
 import logging
@@ -14,7 +13,7 @@ import torch.nn.functional as F
 import test_annealed
 import test_cnn
 import test_training
-from ebm import annealed, cnn, fetch
+from ebm import annealed, fetch
 from ebm.data import build_data, load_images, sources
 from ebm.data.sources import image_channels
 from ebm.model import build_model, compute_losses

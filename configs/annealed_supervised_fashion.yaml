@@ -1,4 +1,4 @@
-# FashionMNIST: configs/annealed_supervised.yaml with only dataset and name changed.
+# FashionMNIST: configs/annealed_supervised.yaml with only dataset, name and group changed.
 # The annealed model on MNIST under rotation, zoom and shift, supervised: the label and
 # the pose of every training view are given. Report, Section 3.2.
 # Its counterpart without the pose is configs/annealed_less_supervised.yaml.
@@ -14,7 +14,7 @@ data:                         # only the fields below are read by the annealed m
   root: ./data
   canvas: 32
   mask: circular
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2                  # every pixel of a view is the mean of 2 x 2 points
   smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
   val_size: 5000

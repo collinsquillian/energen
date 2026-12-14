@@ -8,8 +8,9 @@ A run is fully described by its config file. `family` names the model:
                levels (report, Section 3.2); sections data, annealed
     cnn        a plain feed-forward classifier, the baseline of either model (ebm/cnn.py);
                section cnn, and the sections of the model it is compared with
-    rot3d      objects under 3D rotation: a latent that turns with the object, or the
-               feed-forward baseline on the same encoder (ebm/rot3d; report, Section 3.3); section rot3d
+    rot3d      objects under 3D rotation (ebm/rot3d): a latent that turns with the object (latent), a voxel
+               grid turned by resampling (vol), the same grid under rotation, zoom and shift (sim3; report,
+               Section 3.3), or a feed-forward baseline (flat); section rot3d
     vlm        a vision-language model asked on the test views of rot3d; nothing is trained
                (ebm/rot3d/vlm.py); sections rot3d, vlm
     clip       CLIP on the same views, zero-shot or a linear layer on its frozen features (ebm/rot3d/clip.py);
@@ -46,13 +47,14 @@ class DataConfig:
     canvas: int = 32                  # 28x28 images are zero-padded to canvas x canvas; larger ones (stl10: 96x96) are reduced to it
     mask: str = "circular"            # circular | none; the same disc on every view
     # disc: the upright image is cut to the inscribed disc before any change is applied to it (after the
-    # smoothing; the edge fades over two pixels, data.transforms.disc_crop). Without it (none: every run before 2026-12-06) a view that is zoomed out or shifted shows the
-    # edge of the square image inside the disc, a straight line whose slant gives the rotation away. On images
-    # with an empty background (MNIST, FashionMNIST, KMNIST) the edge cannot be seen; a photograph (CIFAR-10,
-    # STL-10) fills its square, and three in four training poses of the annealed model showed it. A file that
-    # does not name the field is a run from before it and is read as none (from_dict), so that it is evaluated
-    # on views drawn as it was trained; a training with none says so in its log.
-    crop: str = "disc"                # disc | none
+    # smoothing; the edge fades over two pixels, data.transforms.disc_crop). none: the image stays square, and a
+    # view that is zoomed out or shifted shows the edge of the square inside the disc, a straight line whose
+    # slant gives the rotation away. On images with an empty background (MNIST, FashionMNIST, KMNIST) the edge
+    # cannot be seen; a photograph (CIFAR-10, STL-10) fills its square, and three in four training poses of the
+    # annealed model show it. The 2D runs of the report were trained with none, and every config in configs/
+    # names none, so that it retrains them; their saved configs do not hold the field (it is the default, and
+    # `resumable` drops it at none), and a training with none says so in its log.
+    crop: str = "none"                # none | disc
     # A view is drawn from the upright image smoothed by `smooth` pixels, each pixel the mean
     # of samples x samples points. Without both, only rotated views are blurred and
     # sharpness tells the model the angle.
@@ -74,7 +76,6 @@ class DataConfig:
         for key in ("train_states", "eval_states"):
             if key in raw:
                 raw[key] = {kind: StateSpec(**spec) for kind, spec in raw[key].items()}
-        raw.setdefault("crop", "none")    # written before the field was there: the upright images were left square
         return cls(**raw)             # an unknown key is a typo: let it raise
 
 
@@ -299,7 +300,8 @@ class Rot3dConfig:
     # latent: a latent that turns with the object, an energy head with levels, a descent over the rotation.
     # vol:    an 8 x 8 x 8 spherical voxel latent turned by 3D resampling, a cylindrical TOP-aligned energy head.
     # sim3:   an 8 x 8 x 8 voxel latent warped by joint 3D rotation, zoom, and 2D viewport shift (Sim(3)).
-    # flat:   a feed-forward classifier with the same encoder, latent size and head width.
+    # flat:   a feed-forward classifier with the encoder, latent size and head width of `latent` (6.0M parameters at
+    #         128 pixels); vol and sim3 have about 3.2M, so against them the baseline is about twice as large.
     model: str = "latent"
 
     # --- pictures ---
@@ -374,7 +376,9 @@ class Rot3dConfig:
     descent_steps: int = 3            # per level
     eval_objects: int = 800           # objects per test, seen and held out
     close: float = 10.0               # a descent found the pose if less than this tilt is left over
-    split_tilt: float | None = None   # the summary splits the tilts here; None = at label_tilt
+    # The summary splits the tilts here; None = at label_tilt. When set, the Sim(3) test also splits zoom at 1.3 and
+    # shift at 3.0 instead of at the run's spans (sim3_eval._eval_spans), so a run trained on wider spans is read as the others.
+    split_tilt: float | None = None
 
 
 @dataclass
@@ -544,7 +548,7 @@ def resumable(cfg: dict[str, Any], epochs: bool = False) -> dict[str, Any]:
             cfg.pop(section, None)
     if "train" in cfg and not epochs:
         cfg["train"].pop("epochs", None)
-    if "data" in cfg and cfg["data"].get("crop", "none") == "none":   # runs from before the upright image could be cut to the disc
+    if "data" in cfg and cfg["data"].get("crop", "none") == "none":   # the report's runs were saved without the field
         cfg["data"].pop("crop", None)
     if "annealed" in cfg:
         a = cfg["annealed"]

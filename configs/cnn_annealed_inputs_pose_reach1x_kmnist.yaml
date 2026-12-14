@@ -1,4 +1,4 @@
-# KMNIST: configs/cnn_annealed_inputs_pose_reach1x.yaml with only dataset and name changed.
+# KMNIST: configs/cnn_annealed_inputs_pose_reach1x.yaml with only dataset, name and group changed.
 # The pose ablation, matched: configs/cnn_annealed_inputs_pose.yaml with no input further from
 # upright than nothing beyond the training spans,
 # as configs/annealed_supervised_reach1x.yaml. Labels within the spans, the pose on every input.
@@ -28,7 +28,7 @@ data:                         # only the fields below are read
   root: ./data
   canvas: 32
   mask: circular
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2                  # every pixel of a view is the mean of 2 x 2 points
   smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
   val_size: 5000

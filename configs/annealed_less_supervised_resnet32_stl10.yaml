@@ -20,7 +20,7 @@ data:                         # only the fields below are read by the annealed m
   root: ./data
   canvas: 32                # STL-10: pixels a side; the 96 x 96 photos are reduced to it
   mask: circular
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2                  # every pixel of a view is the mean of 2 x 2 points
   smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
   val_size: 500               # STL-10: of the 5,000 labelled training images

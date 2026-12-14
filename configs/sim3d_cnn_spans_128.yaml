@@ -1,4 +1,5 @@
-# Matched feed-forward CNN baseline for Sim(3) at 128 x 128: in-span labels + contrastive pairs + distillation.
+# Matched feed-forward CNN baseline for Sim(3) at 128 x 128: in-span labels + contrastive pairs + 6-D pose regression
+# + distillation. The "CNN (pairs)" of the report.
 family: rot3d
 name: sim3d_cnn_spans_128
 seed: 0

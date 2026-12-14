@@ -1,7 +1,7 @@
 # configs/linear_supervised_cifar.yaml with the class loss weighted up against the pixel losses (`loss.land: 100.0`
 # instead of 1); nothing else differs. Launched only by scripts/launch_all.sh (scripts/paper_suite.py, CIFAR_TRAINS).
 # What follows describes that config.
-# CIFAR-10: configs/linear_supervised.yaml with only dataset and name changed.
+# CIFAR-10: configs/linear_supervised.yaml with only dataset, name and group changed.
 # The linear latent model on rotated MNIST, supervised: the label and the state of every
 # view and the change between the two views of a pair are given. Report, Section 3.1.
 # Its counterpart without labels, states and changes is configs/linear_less_supervised.yaml.
@@ -10,11 +10,11 @@ name: linear_supervised_land100_cifar
 seed: 0
 
 data:
-  dataset: cifar10              # mnist | fashion_mnist | kmnist
+  dataset: cifar10              # mnist | fashion_mnist | kmnist | cifar10 | stl10
   root: ./data
   canvas: 32                  # 28x28 zero-padded to 32x32
   mask: circular              # circular | none; the same disc on every view
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   # Every view, the unrotated one included, is drawn from the upright image smoothed by
   # `smooth` pixels, each pixel the mean of samples x samples points. Plain resampling
   # (samples: 1, smooth: 0) blurs only rotated views, and sharpness then gives the angle away.

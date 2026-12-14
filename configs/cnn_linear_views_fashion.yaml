@@ -1,4 +1,4 @@
-# FashionMNIST: configs/cnn_linear_views.yaml with only dataset and name changed.
+# FashionMNIST: configs/cnn_linear_views.yaml with only dataset, name and group changed.
 # Plain CNN baseline for the linear latent model on MNIST: the linear model's encoder
 # (channels 32, 64, 128 to 72 dims) and one layer to the classes, read as a classifier of
 # the view as it is. Trained with labels by cross-entropy on both views of every training
@@ -14,11 +14,11 @@ cnn:
   views: linear               # annealed | linear: whose network, views and test conditions
 
 data:
-  dataset: fashion_mnist              # mnist | fashion_mnist | kmnist
+  dataset: fashion_mnist              # mnist | fashion_mnist | kmnist | cifar10 | stl10
   root: ./data
   canvas: 32                  # 28x28 zero-padded to 32x32
   mask: circular              # circular | none; the same disc on every view
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2
   smooth: 0.5
   val_size: 5000              # stratified hold-out from the official 60k train set

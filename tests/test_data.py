@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
 from conftest import devices, rotation_set, sampler, synthetic
 from ebm.config import Config, DataConfig, StateSpec, resumable, same_run
@@ -239,6 +240,22 @@ def test_other_dataset_config_differs_from_mnist_only_in_dataset(name, dataset, 
     assert other == mnist
 
 
+@pytest.mark.parametrize("name, field, value", [
+    *((f"{base}_resnet_cifar", "annealed.net", "resnet") for base in ("annealed_supervised", "annealed_less_supervised", "cnn_annealed_views",
+                                                                    "cnn_annealed_views_every_pose", "cnn_annealed_inputs_pose",
+                                                                    "cnn_annealed_inputs_labelled")),
+    ("linear_supervised_land100_cifar", "loss.land", 100.0)])
+def test_a_cifar_variant_differs_from_its_cifar_config_only_in_the_field_its_name_says(name, field, value):
+    """The *_resnet_cifar runs are the CIFAR-10 column of the report; they are in no *_runs.sh list, so the test above misses them."""
+    variant = Config.from_yaml(ROOT / f"configs/{name}.yaml")
+    base = Config.from_yaml(ROOT / f"configs/{name.replace('_resnet', '').replace('_land100', '')}.yaml")
+    section, leaf = field.split(".")
+    assert getattr(getattr(variant, section), leaf) == value != getattr(getattr(base, section), leaf)
+    base.set(field, value)
+    base.name = name
+    assert variant == base
+
+
 def mnist_kind(name: str) -> str:
     return "beyond" if "_beyond" in name else "reach" if "_reach" in name else "baselines" if name.startswith("cnn_") else "models"
 
@@ -396,9 +413,9 @@ def test_the_crop_cuts_the_upright_image_before_it_is_turned():
 
 
 def test_build_data_takes_the_crop_from_the_config(official):
-    cfg = small_config(crop="none")                        # a run from before the field
+    cfg = small_config()                                   # none, as the report's runs
     assert build_data(cfg).train.renderer.crop is None
-    cfg = small_config()
+    cfg = small_config(crop="disc")
     data = build_data(cfg)
     assert torch.equal(data.train.renderer.crop, disc_crop(cfg.data.canvas))
     assert all(probe.renderer is data.train.renderer for probe in data.probes.values())
@@ -407,20 +424,20 @@ def test_build_data_takes_the_crop_from_the_config(official):
         build_data(cfg)
 
 
-def test_every_config_that_draws_views_of_images_cuts_them_to_the_disc():
-    """A run started from configs/ never shows the edge of the square; only a run from before loads without the crop."""
+def test_every_config_that_draws_views_of_images_names_the_crop_of_the_reports_runs():
+    """The 2D runs of the report were trained on the square image; configs/ names that setting, so it retrains them."""
     for path in sorted((ROOT / "configs").glob("*.yaml")):
         cfg = Config.from_yaml(path)
         if cfg.family in ("linear", "annealed") or (cfg.family == "cnn" and cfg.data.dataset != "modelnet10"):
-            assert cfg.data.crop == "disc", path.name
+            assert "crop" in yaml.safe_load(path.read_text())["data"] and cfg.data.crop == "none", path.name
 
 
-def test_a_run_from_before_the_crop_is_the_run_of_a_config_without_it_only():
+def test_a_run_saved_without_the_crop_is_the_run_of_its_config_and_not_of_the_cropped_one():
     for name in ("annealed_supervised_cifar", "linear_supervised", "cnn_annealed_views", "cnn_linear_views"):
         new = Config.from_yaml(ROOT / f"configs/{name}.yaml").to_dict()
         old = copy.deepcopy(new)
-        del old["data"]["crop"]                            # as its config.yaml was written
-        assert not same_run(old, new), name                # relaunched, it is trained again
-        new["data"]["crop"] = "none"
+        del old["data"]["crop"]                            # as the config.yaml of the report's runs was written
         assert same_run(old, new) and "crop" not in resumable(new)["data"], name
         assert DataConfig.from_dict(old["data"]).crop == "none"     # and it is evaluated on views drawn as it was trained
+        new["data"]["crop"] = "disc"
+        assert not same_run(old, new), name                # the cropped variant is another run

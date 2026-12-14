@@ -1,4 +1,4 @@
-# KMNIST: configs/cnn_annealed_views.yaml with only dataset and name changed.
+# KMNIST: configs/cnn_annealed_views.yaml with only dataset, name and group changed.
 # Plain CNN baseline for the annealed model on MNIST: the annealed model's network
 # (scale 2, a single level, about 2.7M parameters) read as a classifier of the view as it
 # is, with no descent. Trained with labels by cross-entropy on views drawn as the annealed
@@ -22,7 +22,7 @@ data:                         # only the fields below are read
   root: ./data
   canvas: 32
   mask: circular
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2                  # every pixel of a view is the mean of 2 x 2 points
   smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
   val_size: 5000

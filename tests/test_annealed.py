@@ -469,17 +469,19 @@ def test_training_and_evaluation_draw_from_images_cut_as_the_config_says(officia
         return real(images, smooth, crop)
 
     monkeypatch.setattr(module, "Uprights", recording)
-    fit(tiny(tmp_path))
+    cfg = tiny(tmp_path)
+    cfg.data.crop = "disc"
+    fit(cfg)
     assert len(made) >= 2 and set(made) == {"disc"}        # the training images and those of the evaluation
 
 
 def test_a_training_that_leaves_the_images_square_says_so(official, tmp_path, caplog):
-    cfg = tiny(tmp_path / "square")
-    cfg.data.crop = "none"
     with caplog.at_level(logging.WARNING, logger="test"):
-        fit(cfg)
+        fit(tiny(tmp_path / "square"))                     # none, as the report's runs
     assert "data.crop" in caplog.text
     caplog.clear()
+    cfg = tiny(tmp_path / "disc")
+    cfg.data.crop = "disc"
     with caplog.at_level(logging.WARNING, logger="test"):
-        fit(tiny(tmp_path / "disc"))
+        fit(cfg)
     assert "data.crop" not in caplog.text

@@ -1,4 +1,4 @@
-# KMNIST: configs/annealed_supervised_reach2x_beyond2_5.yaml with only dataset and name changed.
+# KMNIST: configs/annealed_supervised_reach2x_beyond2_5.yaml with only dataset, name and group changed.
 # The share ablation: configs/annealed_supervised_reach2x.yaml
 # with 2.5% (6 of the 256 of a batch) of the noised inputs of every batch beyond the spans (within the reach), the
 # rest within them; as the noise falls about 20% lie beyond.
@@ -20,7 +20,7 @@ data:                         # only the fields below are read by the annealed m
   root: ./data
   canvas: 32
   mask: circular
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2                  # every pixel of a view is the mean of 2 x 2 points
   smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
   val_size: 5000

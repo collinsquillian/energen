@@ -8,11 +8,11 @@ name: linear_less_supervised
 seed: 0
 
 data:
-  dataset: mnist              # mnist | fashion_mnist | kmnist
+  dataset: mnist              # mnist | fashion_mnist | kmnist | cifar10 | stl10
   root: ./data
   canvas: 32                  # 28x28 zero-padded to 32x32
   mask: circular              # circular | none; the same disc on every view
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   # Every view, the unrotated one included, is drawn from the upright image smoothed by
   # `smooth` pixels, each pixel the mean of samples x samples points. Plain resampling
   # (samples: 1, smooth: 0) blurs only rotated views, and sharpness then gives the angle away.

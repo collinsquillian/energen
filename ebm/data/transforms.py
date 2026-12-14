@@ -51,9 +51,9 @@ CROPS = ("disc", "none")           # data.crop: whether the upright image is cut
 def warn_uncropped(crop: str, log) -> None:
     """Said once when a training starts with the upright images left square."""
     if crop != "disc":
-        log.warning("data.crop is %r: the upright images are not cut to the disc before they are changed, so a view that is "
-                    "zoomed out or shifted can show the edge of the square, and its slant the rotation. Set data.crop: disc "
-                    "(a config that does not name the field is read as a run from before 2026-12-06, which had none).", crop)
+        log.warning("data.crop is %r, as in the report's runs: the upright images are not cut to the disc before they are "
+                    "changed, so a view of a photograph that is zoomed out or shifted can show the edge of the square, and "
+                    "its slant the rotation. data.crop: disc removes that edge.", crop)
 
 
 def disc_mask(size: int, device: torch.device | str = "cpu") -> torch.Tensor:

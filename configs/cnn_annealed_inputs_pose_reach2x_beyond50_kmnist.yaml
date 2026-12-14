@@ -1,4 +1,4 @@
-# KMNIST: configs/cnn_annealed_inputs_pose_reach2x_beyond50.yaml with only dataset and name changed.
+# KMNIST: configs/cnn_annealed_inputs_pose_reach2x_beyond50.yaml with only dataset, name and group changed.
 # The share ablation: configs/cnn_annealed_inputs_pose.yaml at a reach of 2 spans
 # with exactly 50% of the noised inputs of every batch beyond the spans (within the reach), the
 # rest within them; as the noise falls about 20% lie beyond. Its matched annealed model is configs/annealed_supervised_reach2x_beyond50.yaml.
@@ -31,7 +31,7 @@ data:                         # only the fields below are read
   root: ./data
   canvas: 32
   mask: circular
-  crop: disc                  # the upright image is cut to the disc before it is turned, zoomed or shifted
+  crop: none                  # none: the square image, as in the report's runs | disc: cut to the disc before it is turned, zoomed or shifted
   samples: 2                  # every pixel of a view is the mean of 2 x 2 points
   smooth: 0.5                 # pixels; the upright image is smoothed before it is drawn
   val_size: 5000
