@@ -1,64 +1,50 @@
-# writing — all written deliverables for energen
+# writing
 
-One folder per document, one shared bibliography. Every document builds on its
-own with `latexmk` from inside its folder; output goes to that folder's `build/`
-(gitignored).
+The written deliverables of the project, one folder per document, and one bibliography for all of
+them (`shared/references.bib`; the `references.bib` in `report/`, `interim/` and `midterm/` are
+symlinks to it, for builds without latexmk). Each document builds on its own from inside its folder
+with `latexmk -pdf <name>.tex`; the PDF lands in that folder's `build/`. Two PDFs are tracked: the final
+report (`report/main.pdf`) and its slides (`report/slides/slides.pdf`). Other PDFs and `build/` are not, so
+the tracked PNG of every data figure stands in for its PDF in a fresh checkout.
 
 ```
 writing/
-├── shared/
-│   └── references.bib     # the single bib for every document — add entries here
-├── report/                # final report, format of the midterm and interim reports in two columns (set in main.tex)
-│   ├── main.tex           # edit sections/*.tex, not this
-│   ├── sections/          # 00_abstract … 07_ai_reflection (the file numbers are older than the section order; see main.tex)
-│   ├── figures/           # hand-drawn TikZ figures (fig*.tikz) with PNG previews (fig1_png.sh), and the results
-│   │                      # figures fig_*.png written by make_report_assets.py (their .pdf twins are gitignored)
-│   ├── tables/            # tab_*.tex, written by figures/make_report_assets.py
-│   │                      # (`energen report --paper writing/report` also writes figures and tables here)
-│   └── latexmkrc
-├── intention/             # 3–5 sentence project intention (course submission)
-│   ├── intention.tex
-│   └── latexmkrc
-├── midterm/               # informal ~2-page mid-term report (course submission)
-│   ├── midterm.tex
-│   └── latexmkrc
-└── interim/               # interim report, same layout as the mid-term report (course submission)
-    ├── interim.tex
-    ├── fig_architecture.tikz
-    ├── measure.py         # measures the saved linear runs into results/interim/ (once, before results.py)
-    ├── results.py         # writes fig_landscape.pdf, fig_annealed.pdf (each with a .png preview), numbers.tex
-    │                      # (the numbers in the text), numbers.txt (a longer list to check them) and tab_datasets.tex
-    └── latexmkrc
+├── proposal/    proposal.md: the project proposal
+├── intention/   intention.tex: the project intention statement
+├── midterm/     midterm.tex: the mid-term report
+├── interim/     interim.tex: the interim report, with its own figures (fig_*.png, fig_architecture.tikz),
+│                numbers (numbers.tex), kept as generated on 5 December 2026
+├── report/      the final report: main.tex, sections/, figures/, tables/; demo/ holds the demo video;
+│                slides/ holds the presentation
+└── shared/      references.bib
 ```
 
-Shared pieces: the final report reads `../interim/numbers.tex` and the interim figures
-`fig_landscape` and `fig_annealed` (the tracked `.png` previews stand in for the `.pdf`s, which are
-gitignored); the mid-term and interim reports input TikZ files of `report/figures/` (through `\input@path`).
-`references.bib` in `report/`, `midterm/` and `interim/` is a symlink to `shared/references.bib`.
+**Proposal** (`proposal/proposal.md`, 16 October 2026). The scope as first proposed (adversarial viewpoints as a
+probe); the project took another course, and nothing of the proposal's plan is a claim of the final report.
 
-## Build
+**Intention statement** (`intention/`, 16 October 2026). The three paragraphs that stated what the
+project set out to do. `latexmk -pdf intention.tex` → `intention/build/intention.pdf`.
 
-```bash
-(cd writing/report    && latexmk -pdf main.tex)        # -> writing/report/build/main.pdf
-(cd writing/intention && latexmk -pdf intention.tex)   # -> writing/intention/build/intention.pdf
-(cd writing/midterm   && latexmk -pdf midterm.tex)     # -> writing/midterm/build/midterm.pdf
-(cd writing/interim   && latexmk -pdf interim.tex)     # -> writing/interim/build/interim.pdf
-uv run python writing/interim/measure.py             # from energen/, once: plain descent and the energy landscapes of the linear runs
-uv run python writing/interim/results.py             # from energen/: the interim report's figures and numbers, from the run records
-uv run python writing/report/figures/make_report_assets.py   # from energen/: the final report's results figures and tables
-```
+**Mid-term report** (`midterm/`, 13 November 2026). The question, the plan, and an excerpt of the
+method as it was drafted then. Its three drawings are kept in its folder as they were then (the final
+report has redrawn them), so it builds as it was handed in. `latexmk -pdf midterm.tex` →
+`midterm/build/midterm.pdf`.
 
-All four build from a clean checkout. `measure.py`, `results.py` and `make_report_assets.py` need the run
-folders they read, which are not in the repository (paths at the top of each script; `experiments/cluster` for
-the latter two); they are not needed to build. `numbers.tex` is shared: since 2026-12-05 `results.py` reads the latest cluster runs, so
-a rebuilt interim report shows those numbers, not the ones of the version handed in.
+**Interim report** (`interim/`, 5 December 2026). Smoothed descent for the linear model and the first
+learned landscapes. Its numbers and two data figures were generated from the cluster runs of that day and
+are kept as they were; a few differ by a few tenths from the final report's, which supersede them. `latexmk -pdf interim.tex` → `interim/build/interim.pdf`.
 
-Each `latexmkrc` adds `../shared/` to `BIBINPUTS`, so a document cites the shared
-bib with a plain `\bibliography{references}`.
+**Final report** (`report/`, December 2026). `main.tex` sets the layout and inputs `sections/*.tex`;
+edit the sections. Its tables, number macros (`figures/numbers*.tex`) and data figures are generated
+from the records of the runs; the generated files are tracked, so the report builds on its own.
+`latexmk -pdf main.tex` → `report/build/main.pdf`. To regenerate them, run `bash analysis/rebuild.sh` from the repository root (see [`analysis/README.md`](../analysis/README.md)).
 
-## Adding a document
+**Demo video** (`report/demo/demo_video.mp4`, 100 seconds, no sound). Three demonstrations: digits far outside
+the training range turned back by the descent and then classified, the same for objects in 3D, and the loop
+the embedding of a spinning object traces.
 
-Copy `intention/` as a template (`cp -r intention progress-1`), rename the `.tex`,
-update `@default_files` in its `latexmkrc`, and add a line to the tree above.
-Planned: `proposal/` (≤500-word scope), `progress-*/` (check-ins), `slides/`
-(final presentation).
+**Slides** (`report/slides/`, presentation of 7 December 2026). How to show or export the deck is
+described in that folder; its numbers are those of the day of the presentation.
+
+The earlier documents are kept as they were at their dates, which their title blocks print; where they
+differ from the final report, the final report holds.

@@ -1,0 +1,37 @@
+% Figure 3: the energy landscape of one image, for the running example of Figure 1 (a mug rotated in the plane).
+% Needs fig1_styles.tex (mug pic). The input x shows the mug turned by -60 degrees; the reference is the upright mug.
+\begin{tikzpicture}[sq,
+    % a second object, used only as the competing reference
+    bottle/.pic={
+      \fill[black!50] (-0.10,-0.25) rectangle (0.10,0.04);
+      \fill[black!50] (-0.10,0.04) -- (-0.035,0.13) -- (-0.035,0.25) -- (0.035,0.25) -- (0.035,0.13) -- (0.10,0.04) -- cycle;
+    }]
+  % legend: one curve per reference
+  \pic[scale=0.75] at (0.42,2.3) {mug=0};
+  \draw[line width=0.8pt, blue!55!black] (0.72,2.3) -- (1.12,2.3);
+  \node[right=0pt] at (1.12,2.3) {$r=c_{\text{mug}}$};
+  \pic[scale=0.75] at (2.62,2.3) {bottle};
+  \draw[line width=0.8pt, black!50, densely dashed] (2.92,2.3) -- (3.32,2.3);
+  \node[right=0pt] at (3.32,2.3) {$r=c_{\text{bottle}}$};
+  % axes
+  \draw[->, line width=0.5pt] (0,0) -- (4.4,0) node[right=-1pt] {$t$};
+  \draw[->, line width=0.5pt] (0,0) -- (0,1.95);
+  \node[rotate=90, lbl] at (-0.2,0.95) {energy $E_\theta(x,t,r)$};
+  % energy of the competing reference: never low
+  \draw[line width=0.8pt, black!50, densely dashed] plot[domain=-180:180, samples=91, smooth, variable=\t]
+    ({(\t+180)/360*4.2}, {0.15+0.72*(1.45+0.30*cos(\t+50)+0.12*cos(2*\t+20))});
+  % energy of the correct reference: one basin, lowest where the rotation is undone
+  \draw[line width=0.8pt, blue!55!black] plot[domain=-180:180, samples=91, smooth, variable=\t]
+    ({(\t+180)/360*4.2}, {0.15+0.72*(1-cos(\t-60)+0.2*(1-cos(2*(\t-60))))});
+  % readout at the joint minimum
+  \draw[densely dotted, line width=0.5pt] (2.8,0.15) -- (2.8,-0.14);
+  \fill (2.8,0.15) circle[radius=1.3pt];
+  \node at (2.8,0.48) {$(\hat r,\hat t)$};
+  % the mug of the input after the hypothesized rotation t
+  \foreach \t/\a in {-120/-180, -60/-120, 0/-60, 60/0, 120/60} {
+    \draw[line width=0.5pt] ({(\t+180)/360*4.2},0) -- ++(0,-0.06);
+    \pic[scale=1.05] at ({(\t+180)/360*4.2},-0.42) {mug=\a};
+  }
+  \node[lbl] at (2.1,-0.86) {$0$};
+  \node[lbl] at (2.8,-0.86) {$\hat t$};
+\end{tikzpicture}

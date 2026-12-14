@@ -1,6 +1,7 @@
-# Project Proposal — energen
+# Project proposal
 
-*Sketch of proposed scope. Hard limit: ≤500 words (excl. references).*
+*Proposal of 16 October 2026, kept as written then (limit: 500 words without references). The project took another
+course: the final report (`../report/main.pdf`) says what was built and found.*
 
 **Working title:** Concepts That Resist Perturbation: Energy-Based Models for
 Robust Viewpoint Generalization.

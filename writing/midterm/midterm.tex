@@ -33,7 +33,7 @@
 \usepackage[colorlinks,allcolors=blue!45!black]{hyperref}
 \usepackage{cleveref}          % load after hyperref
 
-% ---- macros (same as docs/report/main.tex) ------------------
+% ---- macros (same as ../report/main.tex) -------------------
 \newcommand{\Egy}{E_\theta}                 % energy function
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
@@ -66,7 +66,7 @@
 \setlength{\bibsep}{0pt plus 1pt}
 
 % ---- title block ---------------------------------------------
-\newcommand{\reportdate}{\number\day~\ifcase\month\or January\or February\or March\or April\or May\or June\or July\or August\or September\or October\or November\or December\fi~\number\year}
+\newcommand{\reportdate}{13~November~2026}
 % \metaline{left}{right}: one meta line with a left-aligned and a right-aligned part
 \newcommand{\metaline}[2]{\makebox[\linewidth]{#1\hfill #2}}
 % \titleblock{title}{authors}{meta lines: document type, course, date}
@@ -107,8 +107,8 @@ In the next week, I plan to start the implementation of the initial experiments 
 \noindent The section below is an excerpt from my working draft which describes my modeling approach and the inference regime.
 
 % ============================================================
-% Excerpt from ../report/sections/03_method.tex: the opening of Section 3 and
-% Section 3.1 without the "Linear Latent Action" paragraph. Changes against
+% Excerpt from the draft of ../report/sections/03_method.tex as it stood in November
+% 2026 (since rewritten): the opening of Section 3 and Section 3.1 without the "Linear Latent Action" paragraph. Changes against
 % the report: references to the omitted parts are replaced by a pointer to the
 % full report, the commutation condition (Equation 1 there) is stated inline
 % where the energy uses it, and \Cref inside a sentence is \cref.
@@ -116,20 +116,21 @@ In the next week, I plan to start the implementation of the initial experiments 
 \section{Model}
 \label{sec:method}
 
-% Figure 1: same panels as ../report/figures/fig1_square.tex, slightly enlarged and placed at the bottom of the first page.
+% Figure 1: the two panels as drawn for this report (fig1a_square.tikz, fig1b_architecture.tikz in this folder; the final
+% report has since redrawn them as its Fig. 3), enlarged and placed at the bottom of the first page.
 \input{figures/fig1_styles}
-\newcommand{\figonescale}{1.3}   % common zoom of both panels (1.065 in the report); the two box widths below are the panels' drawn widths at this zoom
+\newcommand{\figonescale}{1.3}   % common zoom of both panels (the final report sets its own in fig1_square.tex); the two box widths below are the panels' drawn widths at this zoom
 \begin{figure}[!b]
   \centering
   \begin{subfigure}[b]{0.46\linewidth}
     \centering
-    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1a_square.tikz}}}
+    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{fig1a_square.tikz}}}
     \caption{The commutative square.}
     \label{fig:square-a}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.503\linewidth}
     \centering
-    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{figures/fig1b_architecture.tikz}}}
+    \makebox[\linewidth][c]{\scalebox{\figonescale}{\input{fig1b_architecture.tikz}}}
     \caption{The same model as an architecture.}
     \label{fig:square-b}
   \end{subfigure}
@@ -153,7 +154,7 @@ Energy-based models allow us to formalize recognition of an object and its trans
 \begin{wrapfigure}[17]{r}{2.05in}% same drawing as ../report/figures/fig3_landscape.tex
   \centering
   \vspace{-11pt}
-  \input{figures/fig3_landscape.tikz}
+  \input{fig3_landscape.tikz}
   \caption{Energy of an image $x$ of a rotated mug. Each reference $r$ gives one curve over the rotation $t$. The images show $x$ after $t$ is applied. The lowest minimum gives $(\hat r,\hat t)$.}
   \label{fig:landscape}
 \end{wrapfigure}% the % swallows the newline, which would otherwise become a space at the start of the resumed text

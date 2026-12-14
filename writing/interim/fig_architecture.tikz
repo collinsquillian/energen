@@ -1,5 +1,5 @@
 % The architecture of the annealed model for the interim report, drawn across the text width (17.8 cm).
-% After the left part of ../report/figures/fig1c_annealed.tikz (Fig. 1c of the report); the landscapes that
+% After the left part of ../report/figures/fig1c_annealed.tikz (a figure of the report's draft, no longer in it); the landscapes that
 % figure sketches are shown measured in Fig. 1 here. Needs ../report/figures/fig1_styles.tex.
 % Colours as there: blue network, violet transformation and descent, red losses.
 \begin{tikzpicture}[sq, font=\footnotesize,

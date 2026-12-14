@@ -3,7 +3,7 @@
 % Layout modelled on a Nature article: left-aligned title block, bold summary
 % paragraph, sans-serif headings, superscript citations.
 % Build:  latexmk -pdf interim.tex   -> build/interim.pdf
-% The styles of the drawing of Fig. 2 are read from ../report/figures/; Fig. 1 and the numbers are written by results.py;
+% The styles of the drawing of Fig. 2 are read from ../report/figures/; Figs. 1 and 3 and the numbers (numbers.tex) were generated from the runs and are kept as of 5 December 2026;
 % citations resolve against ../shared/references.bib (see latexmkrc).
 % ============================================================
 \documentclass[10pt]{article}
@@ -26,7 +26,6 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,bbox}
 \usepackage{subcaption}
-\usepackage{booktabs}         % rules of the table that is commented out below (not in the midterm report)
 \usepackage{wrapfig}
 \usepackage{needspace}       % keeps a wrapped figure from straddling a page break
 \setlength{\columnsep}{20pt}   % gap between a wrapped figure and the text beside it
@@ -34,11 +33,11 @@
 \usepackage[colorlinks,allcolors=blue!45!black]{hyperref}
 \usepackage{cleveref}          % load after hyperref
 
-% ---- macros (same as docs/report/main.tex) ------------------
+% ---- macros (same as ../report/main.tex) -------------------
 \newcommand{\Egy}{E_\theta}                 % energy function
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
-\input{numbers}   % the numbers quoted in the text, written by results.py
+\input{numbers}   % the numbers quoted in the text
 \makeatletter
 \def\input@path{{../report/}}   % \input{figures/...} finds the report's figures
 \makeatother
@@ -68,7 +67,7 @@
 \setlength{\bibsep}{0pt plus 1pt}
 
 % ---- title block ---------------------------------------------
-\newcommand{\reportdate}{\number\day~\ifcase\month\or January\or February\or March\or April\or May\or June\or July\or August\or September\or October\or November\or December\fi~\number\year}
+\newcommand{\reportdate}{5~December~2026}
 % \metaline{left}{right}: one meta line with a left-aligned and a right-aligned part
 \newcommand{\metaline}[2]{\makebox[\linewidth]{#1\hfill #2}}
 % \titleblock{title}{authors}{meta lines: document type, course, date}
@@ -111,13 +110,12 @@ This work studies the problem computationally and asks whether energy minimizati
 % Section 1 condenses ../report/sections/03_method.tex, Section 3.1 (energy,
 % inference through optimization); Section 2 condenses its Section 3.2. The
 % numbers are macros from numbers.tex and Figs. 1 and 3 are fig_landscape.pdf
-% and fig_annealed.pdf, all written by results.py (as is tab_datasets.tex, a
-% table that is commented out).
+% and fig_annealed.pdf, generated from the runs.
 % ============================================================
 \section{Approximate Energy Minimization in the Linear Latent Model}
 \label{sec:linear}
 
-% Figure 1: written by results.py from the measurements of measure.py and the test records of the runs.
+% Figure 1: generated from measurements on the trained runs and their test records.
 \begin{figure}[!b]
   \centering
   \includegraphics[width=\linewidth]{fig_landscape}
@@ -135,7 +133,7 @@ To repair the descent, we make use of the frequency information already availabl
 \section{Learning the Smoothed Landscapes}
 \label{sec:annealed}
 
-% Figure 2: fig_architecture.tikz, after the architecture part of ../report/figures/fig1c_annealed.tikz (Fig. 1c of the report).
+% Figure 2: fig_architecture.tikz, after the architecture part of ../report/figures/fig1c_annealed.tikz (a figure of the report's draft, no longer in it).
 \input{figures/fig1_styles}
 \begin{figure}[!t]
   \centering
@@ -148,7 +146,7 @@ This closed form of the energy smoothing rests on a linear action with known fre
 \paragraph{Learning Annealed Landscapes.}
 We learn $K=10$ landscapes $F_\theta^{k}$ with decreasing widths $\sigma_1>\dots>\sigma_K$. Given a training view with the correct un-warp $u^\star$, we sample a level $k$ and noise $\varepsilon\sim\mathcal{N}(0,I)$, and train the slope of the energy at $\tilde u = u^\star+\sigma_k\,\varepsilon$ to match the noise ($\mathcal{L}_{\text{slope}}=\lVert\partial_u F_\theta^{k}(x,\tilde u)-\varepsilon\rVert^2$). These levels play the role of the smoothed energies $\Egy^{\sigma}$ in the linear latent model, but are learned rather than computed. At test time, we start at $u=0$, take three steps on each landscape from the widest to the narrowest, and predict the class with the lowest final energy.
 
-% Figure 3: written by results.py from the test records of the runs.
+% Figure 3: generated from the test records of the runs.
 \begin{wrapfigure}[20]{r}{3.45in}
   \centering
   \vspace{-0.6\baselineskip}
@@ -158,14 +156,6 @@ We learn $K=10$ landscapes $F_\theta^{k}$ with decreasing widths $\sigma_1>\dots
 \end{wrapfigure}
 \paragraph{Results.}
 The training views are rotated within $\pm60^\circ$, zoomed by a factor of up to $1.3$ and shifted by up to $3$ pixels (all at once). Each test sets one operator to a value beyond its training range and draws the other two from within their ranges (\cref{fig:results}). On MNIST, a single descent correctly classifies \ANNIN\% of the views inside and \ANNOUT\% outside the training range. Without the descent, the same network reads \NODOUT\% outside. A CNN trained on the same views achieves \VIEWSOUT\% outside.
-% The same numbers as a table, inside and outside the spans (left out to keep the report at two pages):
-%\begin{table}[!t]
-%  \centering
-%  \footnotesize
-%  \caption{Accuracy in percent on test views inside (in) and outside (out) the training spans of rotation, zoom and shift, mean of three seeds. The CNNs have the layers of the annealed network and its training budget.}
-%  \label{tab:datasets}
-%  \input{tab_datasets}
-%\end{table}
 
 \section{Next Steps}
 \label{sec:next}
