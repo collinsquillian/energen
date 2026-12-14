@@ -1,13 +1,13 @@
-# experiment outputs and data
+# run outputs, overview reports and downloaded data
 /experiments/
+/results/
 /data/
-results/figures/*.pdf
-results/tables/*.tex
-/results/*/figures/
 
 # latex build
 writing/*/build/
 writing/**/*.pdf
+!/writing/report/main.pdf
+!/writing/report/slides/slides.pdf
 *.aux
 *.log
 *.out
@@ -25,16 +25,12 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Claude Code: local agent definitions and settings
+# Claude Code: local agent definitions, settings and working notes
 /.claude/
+/CLAUDE.md
 
-# measurements of the saved runs for the interim report (writing/interim/measure.py), large and rebuilt from experiments/
-/results/interim/
-
-# measurements of the saved runs for the final report (writing/report/rebuild.sh), rebuilt from experiments/
-/results/report_2d/
-/results/geometry/
-/results/psychophysics/
+# course hand-outs kept beside the report
+/writing/report/grading/
 
 # pictures of the slides, made by writing/report/slides/build.sh from the report's figures and the runs
 /writing/report/slides/figures/*
