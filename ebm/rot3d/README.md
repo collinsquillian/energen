@@ -69,7 +69,7 @@ run descends the same way and reads the end of lowest energy.
 | `scripts/rot3d_runs.sh` | `rot3d_latent`, `rot3d_latent_distill`, and the baselines `rot3d_cnn_usual` (labels only), `rot3d_cnn_pairs` (the model's pairs and poses), `rot3d_cnn_pairs_distill` (and its self-training), `rot3d_cnn_every_pose` (labels at every tilt: the upper bar); each at 32 pixels and, with `_128`, at 128 (65,536 points per object, the pair losses decode at 32); `rot3d_latent{,_distill}_rank_128` (rank 1, six starts from the fourth level) | `results/rot3d/` |
 | `scripts/rot3d_long_runs.sh` | the eight 128-pixel runs of the latent model (without and with the ranking and self-training) and the four baselines, `*_128_long`: 240,000 steps, the test every 10,000 (`eval_every`) | `results/rot3d_long/` |
 | `scripts/vol3d_runs.sh` | eight `vol3d_*`; `vol3d_128` and `vol3d_distill_128` are the counterparts of `rot3d_latent{,_distill}_rank_128` | `results/vol3d/` |
-| `scripts/sim3d_runs.sh` | eleven trainings `sim3d_{vol,cnn}_*_128`; `CLIP_RUNS` = `clip_{b32,l14}_sim3d_128{,_probe}` | `results/sim3d/` |
+| `scripts/sim3d_runs.sh` | eleven trainings `sim3d_{vol,cnn}_*_128`; the CLIP runs `clip_{b32,l14}_sim3d_128{,_probe}` are submitted by hand or by `scripts/launch_all.sh` | `results/sim3d/` |
 
 The VLM runs (`vlm_{haiku,opus}_{rot3d,sim3d}_128{,_examples}`) are in no list; they run from a machine
 with the clouds and an API key. `energen report` puts every run of this family, and the vlm and clip

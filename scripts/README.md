@@ -30,7 +30,7 @@ takes roughly two days, set by the long Sim(3) runs.
 ## Reproducing the paper from scratch
 
 ```bash
-git clone <repository> && cd <repository>/energen
+git clone <repository> energen && cd energen
 uv sync                                   # .venv from uv.lock
 PLAN=1 bash scripts/launch_all.sh         # touches nothing: 228 trainings, 103 evaluation and CLIP tasks
 bash scripts/launch_all.sh                # downloads, a smoke check, the job arrays, a report job
@@ -48,7 +48,7 @@ about 11 GB), then measure them and build every number, table and figure of the 
 mkdir -p experiments/cluster
 rsync -a <cluster>:<path>/energen/experiments/{mnist,fashion,kmnist,cifar,stl10} experiments/cluster/
 rsync -a <cluster>:<path>/energen/experiments/rot3d/sim3d experiments/cluster/      # -> experiments/cluster/sim3d
-bash analysis/rebuild.sh --full     # about half an hour on an Apple-silicon laptop; analysis/README.md
+bash analysis/rebuild.sh --full     # about 20 minutes on an Apple-silicon laptop; analysis/README.md
 ```
 
 `energen report` alone (the report jobs below) reads only the records, so for it a copy without the weights is

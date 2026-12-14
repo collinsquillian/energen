@@ -32,7 +32,7 @@ field or changing a value of a config that has run starts that run afresh.
 | `<name>_{32,64,96}_stl10` | the linear model (both regimes) and its CNN on STL-10; each STL-10 config is its CIFAR-10 config with the lines marked `STL-10` changed |
 | `rot3d_latent[_distill][_rank]`, `rot3d_cnn_{usual,pairs,pairs_distill,every_pose}` | ModelNet10 objects under 3D rotation (`family: rot3d`), 32 px; `_128` = 128 px; `_distill` = self-training on pairs; `_rank` = ranking of resting poses, six starts; `_long` = the eight 128-px runs at 240,000 steps. CNNs: labels only (`usual`), the model's pairs and poses (`pairs`), labels at every tilt (`every_pose`) |
 | `vol3d_128`, `vol3d_distill_*` | the volumetric latent model on the same task (`rot3d.model: vol`), without and with self-training, and its variants (`_32`, `_decode64`, `_nce_only`, `_rank_only`, `_wide`, `_long`) |
-| `sim3d_vol_*_128` | 3D rotation, zoom and shift (`rot3d.model: sim3`): `extrap` (pair views within the label spans; zoom and shift beyond are only tested), `extrap_long` (72,000 steps instead of 24,000), `nce_only` (no ranking loss), `nodistill`, `fullpose` (pair views over the whole tested range), `wide` (32 voxel channels) |
+| `sim3d_vol_*_128` | 3D rotation, zoom and shift (`rot3d.model: sim3`): `extrap` (pair views within the label spans; zoom and shift beyond are only tested), `sim3d_vol_extrap_128_long` (the same at 72,000 steps instead of 24,000), `nce_only` (no ranking loss), `nodistill`, `fullpose` (pair views over the whole tested range), `wide` (32 voxel channels) |
 | `sim3d_cnn_*_128` | its feed-forward baselines (`rot3d.model: flat`): `usual` (labels within the spans), `pairs` (+ pairs: contrast and pose regression), `spans` (`pairs` + self-training), `fullpose` (`spans` with pair views over the whole range), `every_pose` (labels at every tested pose) |
 | `clip_{b32,l14}_{rot3d,sim3d}_128[_probe]` | CLIP ViT-B/32 or ViT-L/14 on the 3D tests, zero-shot or `_probe` = a linear layer on frozen features (`family: clip`); nothing is trained |
 | `vlm_{haiku,opus}_{rot3d,sim3d}_128[_examples]` | Claude Haiku 5.5 or Opus 5.5 asked for the class (`family: vlm`); `_examples` = three labelled upright views per class first; Opus on 2,000 of the views |
@@ -50,15 +50,15 @@ What the final report (`writing/report/`) calls each run, as the report's analys
 | Linear model, supervised prototypes | `linear_supervised{,_fashion,_kmnist,_cifar}` (Table 1, Fig. 6) |
 | Linear model, exemplar read-out; the "self-supervised" regime | `linear_less_supervised{,_fashion,_kmnist,_cifar}` (Table 1, Figs. 5, 6) |
 | CNN (same views), linear model: classification layer, exemplar read-out | `cnn_linear_views{,_fashion,_kmnist,_cifar}`; the exemplar row is the same runs read against 1,000 upright exemplars by `analysis/measure/image_runs.py` (Table 1, Fig. 5) |
-| Annealed model: without descent, one descent, four starts | `annealed_supervised{,_fashion,_kmnist}`, `annealed_supervised_resnet_cifar` (Table 2, Figs. 7, 9c, 10, 11) |
+| Annealed model: without descent, one descent, four starts | `annealed_supervised{,_fashion,_kmnist}`, `annealed_supervised_resnet_cifar` (Table 2, Figs. 7, 9c, 11) |
 | Annealed model trained without the pose ("pose withheld") | `annealed_less_supervised{,_fashion,_kmnist}`, `annealed_less_supervised_resnet_cifar` (Table 2) |
 | CNN (same views), 2D | `cnn_annealed_views{,_fashion,_kmnist}`, `cnn_annealed_views_resnet_cifar` (Table 2, Figs. 7, 9c) |
 | CNN (oracle), 2D | `cnn_annealed_views_every_pose{,_fashion,_kmnist}`, `cnn_annealed_views_every_pose_resnet_cifar` (Table 2, Figs. 7, 9c) |
 | Limit of the noise | `annealed_supervised_reach{1x,1_25x,1_5x,2x}`, MNIST only (Fig. 8a) |
-| STL-10 photographs | `annealed_supervised_resnet{32,64,96}_stl10`, `annealed_less_supervised_resnet*_stl10`, `annealed_supervised_plain*_stl10` ("plain network"), `cnn_annealed_views_resnet*_stl10`, `cnn_annealed_views_every_pose_resnet*_stl10` (Figs. 8b, 9c, 10) |
+| STL-10 photographs | `annealed_supervised_resnet{32,64,96}_stl10`, `annealed_less_supervised_resnet*_stl10`, `annealed_supervised_plain*_stl10` ("plain network"), `cnn_annealed_views_resnet*_stl10`, `cnn_annealed_views_every_pose_resnet*_stl10` (Figs. 8b, 9c) |
 | Volumetric model, 72k steps (the model of the report) | `sim3d_vol_extrap_128_long` (Table 3, Figs. 9, 10, 11) |
 | Volumetric model, 24k steps | `sim3d_vol_extrap_128` (Table 3) |
-| ... without the ranking loss | `sim3d_vol_nce_only_128` (Table 3, Figs. 9b, 10) |
+| ... without the ranking loss | `sim3d_vol_nce_only_128` (Table 3, Fig. 9b) |
 | CNN (same views), 3D | `sim3d_cnn_usual_128` (Table 3, Figs. 9, 10) |
 | CNN (oracle), 3D | `sim3d_cnn_every_pose_128` (Table 3, Figs. 9, 10) |
 | CNN (pairs) | `sim3d_cnn_spans_128`, not `sim3d_cnn_pairs_128` (Table 3, Figs. 9a, 10) |

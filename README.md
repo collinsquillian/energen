@@ -67,7 +67,8 @@ bash analysis/rebuild.sh        # every number macro, table and data figure of t
 
 It writes `writing/report/figures/` and `writing/report/tables/`, checks that no number in the results is typed
 by hand, and builds `writing/report/build/main.pdf` (needs `latexmk` and `pdflatex`). `git status` afterwards
-shows whether anything changed: the outputs are reproduced byte for byte.
+shows whether anything changed: on the Mac they were made on, the outputs are reproduced byte for byte (elsewhere
+the numbers and tables should be, while a PNG also depends on the installed fonts).
 
 **2. The measurements again, from the trained weights (about 20 minutes on an Apple-silicon laptop).**
 Needs the trained runs under `experiments/cluster/` (11 GB with checkpoints) and the datasets under `data/`
@@ -110,7 +111,7 @@ results/      output of `energen report` (not tracked)
 data/         downloaded datasets (not tracked)
 ```
 
-Each folder has a README of its own:
+The folders have READMEs of their own:
 [`ebm/`](ebm/README.md) (run folders, evaluation options),
 [`ebm/data/`](ebm/data/README.md) (how views are drawn),
 [`ebm/rot3d/`](ebm/rot3d/README.md) (the 3D models, CLIP and the vision-language model),

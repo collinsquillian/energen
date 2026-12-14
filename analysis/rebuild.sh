@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The numbers, tables and data figures of the report, then its PDF. Run from anywhere; it works in the repository root.
 #
-#     bash analysis/rebuild.sh              # build stage, check, PDF: from analysis/inputs/ alone, about half a minute
-#     bash analysis/rebuild.sh --full       # measure and collect first: needs experiments/ and data/ (5.0 GB are read), under half an hour
+#     bash analysis/rebuild.sh              # build stage, check, PDF: from analysis/inputs/ alone, under a minute
+#     bash analysis/rebuild.sh --full       # measure and collect first: needs experiments/ and data/ (5.0 GB are read), about 20 minutes
 #     bash analysis/rebuild.sh <step> ...   # only the steps named, in the order given
 #
 # Steps (analysis/README.md has the table of what each reads and writes):
