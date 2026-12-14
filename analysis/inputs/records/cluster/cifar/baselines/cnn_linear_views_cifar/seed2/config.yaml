@@ -1,0 +1,222 @@
+family: cnn
+name: cnn_linear_views_cifar
+seed: 2
+data:
+  dataset: cifar10
+  root: ./data
+  canvas: 32
+  mask: circular
+  samples: 2
+  smooth: 0.5
+  val_size: 5000
+  split_seed: 0
+  batch_size: 128
+  train_states:
+    rotation:
+      range:
+      - - -60
+        - 60
+      step: 10
+  eval_states:
+    rotation:
+      range:
+      - - -180
+        - 180
+      step: 5
+  eval_images: 2000
+  eval_batch_size: 512
+model:
+  latent:
+    invariant: 8
+    frequencies:
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    - 8
+    copies: 4
+    length: null
+  channels:
+  - 32
+  - 64
+  - 128
+  grid:
+    rotation:
+      range:
+      - - -180
+        - 180
+      step: 10
+  beta_init: 1.0
+  descent:
+    delta_max:
+      rotation: 10.0
+    max_steps: 100
+    tol: 0.0001
+    halvings: 3
+    blur:
+      rotation: 90.0
+    blur_decay: 0.5
+    blur_levels: 5
+  readout:
+    references: prototypes
+    exemplars: 1000
+loss:
+  auto: 1.0
+  trans: 1.0
+  land: 1.0
+  change: given
+  unit: null
+train:
+  epochs: 30
+  lr: 0.001
+  lr_ramp: 0
+  log_every: 50
+  eval_every: 1
+  select_on: direct
+annealed:
+  kinds:
+    rotation:
+      span: 60.0
+      unit: 90.0
+      test:
+      - -180.0
+      - -165.0
+      - -150.0
+      - -135.0
+      - -120.0
+      - -105.0
+      - -90.0
+      - -75.0
+      - -60.0
+      - -45.0
+      - -30.0
+      - -15.0
+      - 0.0
+      - 15.0
+      - 30.0
+      - 45.0
+      - 60.0
+      - 75.0
+      - 90.0
+      - 105.0
+      - 120.0
+      - 135.0
+      - 150.0
+      - 165.0
+  pose: given
+  spread: 0.0
+  reach: 0.0
+  beyond: null
+  levels: 10
+  wide: 1.0
+  narrow: 0.022222222222222223
+  scale: 1
+  net: plain
+  classify: 1.0
+  labels: all
+  contrast: 0.0
+  hard: 0
+  steps: 12000
+  batch: 256
+  lr: 0.001
+  lr_ramp: 200
+  decay: false
+  log_every: 200
+  checkpoint_every: 2000
+  descent_steps: 3
+  rate: 1.0
+  starts: 1
+  pick: last
+  eval_images: 1000
+  eval_batch: 1000
+  close: 10.0
+cnn:
+  views: linear
+  train_on: spans
+  outside: label
+rot3d:
+  model: latent
+  canvas: 32
+  points: 16384
+  fill: 3
+  base_scale: 1.0
+  label_tilt: 30.0
+  pose_tilt: 180.0
+  zoom_span: 1.0
+  pose_zoom: 1.0
+  zoom_unit: 1.5
+  shift_span: 0.0
+  pose_shift: 0.0
+  shift_unit: 4.0
+  pair_usual: false
+  distill: 0.0
+  scale: 2
+  stem: 0
+  invariant: 16
+  vectors: 16
+  matrices: 8
+  vol_channels: 16
+  decode: 32
+  levels: 10
+  wide: 90.0
+  narrow: 2.0
+  pairs: 1.0
+  match: 10.0
+  contrast: 0.0
+  regress: 0.0
+  rank: 0.0
+  nce: 0.0
+  per_area: false
+  far: 30.0
+  steps: 12000
+  batch: 256
+  lr: 0.001
+  lr_ramp: 200
+  ema: 0.0
+  log_every: 500
+  checkpoint_every: 1000
+  eval_every: 0
+  starts: 1
+  descend_from: 0
+  descent_steps: 3
+  eval_objects: 800
+  close: 10.0
+  split_tilt: null
+vlm:
+  model: claude-haiku-5-5
+  effort: medium
+  max_tokens: 2048
+  prompt: 'This is a picture of one 3D object, drawn in grey on a black background.
+    The object may be shown in any orientation, for example lying on a side or upside
+    down. Which of these is it: {classes}?'
+  upscale: 1
+  examples: 0
+  examples_prompt: Each of the following {n} pictures shows one 3D object, drawn in
+    grey on a black background and standing upright. The name of the object comes
+    before its picture.
+  views: 0
+  batch: 5000
+  poll: 30.0
+clip:
+  arch: ViT-B-32-quickgelu
+  pretrained: openai
+  prompts:
+  - a 3D rendering of a {name}.
+  - a picture of a {name}.
+  probe: 0
+  probe_steps: 1000
+  probe_decay:
+  - 0.0001
+  - 1.0e-05
+  - 1.0e-06
+  - 1.0e-07
+  - 1.0e-08
+  - 1.0e-09
+  batch: 256
+out_dir: ./experiments
+group: cifar/baselines
+device: cuda
+extra: {}
