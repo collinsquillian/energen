@@ -10,8 +10,8 @@
 #       backup job, which resumes cleanly from `checkpoints/last.pt` (and itself carries USR1 auto-requeue
 #       if a 3rd pass is ever needed).
 #
-# A manual helper: nothing calls it. Since 2026-12-05 scripts/slurm_job.sh and scripts/slurm_array_task.sh
-# continue on their own (USR1 five minutes before the limit); this is for trainings submitted without that.
+# A manual helper: nothing calls it. scripts/slurm_job.sh and scripts/slurm_array_task.sh continue on their
+# own (USR1 five minutes before the limit); this is a second safety net, or for trainings submitted otherwise.
 # Usage on login node (from inside energen/, or by its path from anywhere; TIME sets the backup's limit, default 2 days):
 #   bash scripts/arm_continuations.sh          # arm continuations for all running trainings
 #   PLAN=1 bash scripts/arm_continuations.sh   # dry-run preview

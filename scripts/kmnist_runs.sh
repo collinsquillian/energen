@@ -2,8 +2,9 @@
 # with only the dataset changed, and the same test evaluations. For submit_paper.sh:
 #   uv run energen data --config configs/linear_supervised_kmnist.yaml   # once, on the login node
 #   RUNS_FILE=scripts/kmnist_runs.sh bash scripts/submit_paper.sh
-# The report goes to results/kmnist/ only: its file names are those of the MNIST report,
-# which writing/report/ holds.
+# The report goes to results/kmnist/: its file names are those of the MNIST report, so it needs
+# a folder of its own. The paper reads models and baselines of this list, none of the reach and share
+# curves (scripts/launch_all.sh does not launch them on KMNIST).
 RUNS=(linear_supervised_kmnist linear_less_supervised_kmnist annealed_supervised_kmnist annealed_less_supervised_kmnist
       cnn_linear_views_kmnist cnn_annealed_views_kmnist cnn_annealed_views_every_pose_kmnist   # plain CNN baselines
       cnn_annealed_inputs_pose_kmnist cnn_annealed_inputs_labelled_kmnist   # on the annealed network's inputs: the matched CNN, and every input labelled

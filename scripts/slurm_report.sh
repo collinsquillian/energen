@@ -1,9 +1,9 @@
 #!/bin/bash
-# Build figures and tables from the records of evaluated runs. The arguments are those
-# of `energen report`. From inside energen/:
+# Build the overview figures and tables of evaluated runs into results/ (`energen report`; its arguments).
+# These are for reading the runs; the paper's tables and figures are made on a workstation by
+# analysis/rebuild.sh from the copied runs (scripts/README.md). From inside energen/:
 #   sbatch scripts/slurm_report.sh --runs linear_supervised
-#   sbatch scripts/slurm_report.sh --runs linear_supervised linear_less_supervised \
-#          annealed_supervised annealed_less_supervised --paper writing/report
+#   sbatch scripts/slurm_report.sh --runs cnn_linear_views_fashion --results results/fashion
 # It needs no GPU; it asks for one because the gpu partition is the one this project uses.
 # On the login node the same is `uv run energen report ...`.
 #SBATCH --job-name=energen-report

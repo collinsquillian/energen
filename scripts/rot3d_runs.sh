@@ -12,7 +12,7 @@ RUNS=(rot3d_latent rot3d_latent_distill                           # the model; w
       rot3d_latent_rank_128 rot3d_latent_distill_rank_128)        # the model with the ranking of resting poses, six starts from the fourth level
 
 # A rot3d run is evaluated at the end of its training (held-out objects of the training split;
-# the official test objects are not touched yet), so there is no separate evaluation.
+# the official test objects are not used), so there is no separate evaluation. Not in the paper.
 EVALS=()
 
 # steps of a run in the short check (scripts/slurm_test.sh, 10 min max)

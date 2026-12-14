@@ -1,7 +1,10 @@
-"""Paper experiment manifest, login-node CLIP weight prefetcher, and multi-block report runner.
+"""The run lists of scripts/launch_all.sh and its three steps: task manifests, CLIP weights, reports.
 
 `manifest` lists what is not done yet; a run that has another config is moved to experiments/superseded/<time>/
 (ebm.existing.supersede). Only `manifest --clean` deletes: all of experiments/ and results/, then lists everything.
+`report` writes the overview tables and figures of `energen report` per block into results/ (MNIST) and
+results/<block>/. The paper's own numbers, tables and figures are made from the copied-back records by
+analysis/rebuild.sh.
 
 Imports NO torch at top level or during `manifest` / `prefetch-clip`, so it runs safely on memory-limited login nodes.
 """
@@ -269,7 +272,7 @@ def cmd_prefetch_clip(args: argparse.Namespace) -> None:
 
 
 def cmd_report(args: argparse.Namespace) -> None:
-    """Generate figures and LaTeX tables for every completed paper block."""
+    """The overview figures and tables (`energen report`) of every block whose runs are evaluated."""
     from ebm.results import find_runs, report as write_report
 
     out_dir = Path(args.out_dir)
@@ -298,30 +301,25 @@ def cmd_report(args: argparse.Namespace) -> None:
         return ok
 
     suites = [
-        ("mnist", ready_2d(MNIST_TRAINS), results_dir, Path("writing/report") if args.paper else None),
-        ("fashion", ready_2d(FASHION_TRAINS), results_dir / "fashion", None),
-        ("kmnist", ready_2d(KMNIST_TRAINS), results_dir / "kmnist", None),
-        ("cifar", ready_2d(CIFAR_TRAINS), results_dir / "cifar", None),
-        ("stl10", ready_2d(STL10_TRAINS), results_dir / "stl10", None),
-        (
-            "sim3d",
-            ready_3d(SIM3D_TRAINS + [c for c, _ in SIM3D_CLIPS] + SIM3D_VLMS_OPTIONAL),
-            results_dir / "sim3d",
-            None,
-        ),
+        ("mnist", ready_2d(MNIST_TRAINS), results_dir),
+        ("fashion", ready_2d(FASHION_TRAINS), results_dir / "fashion"),
+        ("kmnist", ready_2d(KMNIST_TRAINS), results_dir / "kmnist"),
+        ("cifar", ready_2d(CIFAR_TRAINS), results_dir / "cifar"),
+        ("stl10", ready_2d(STL10_TRAINS), results_dir / "stl10"),
+        ("sim3d", ready_3d(SIM3D_TRAINS + [c for c, _ in SIM3D_CLIPS] + SIM3D_VLMS_OPTIONAL), results_dir / "sim3d"),
     ]
-    for label, names, dest, paper_dest in suites:
+    for label, names, dest in suites:
         if not names:
             print(f"report [{label}]: no evaluated runs yet, skipping")
             continue
         runs = find_runs(out_dir, names)
         split = "val" if label == "sim3d" else "test"
-        written = write_report(runs, split, dest, paper_dest)
+        written = write_report(runs, split, dest)
         print(f"report [{label}]: {len(names)} configs -> {len(written)} files under {dest}")
 
 
 def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(description="Clean-slate paper suite helper")
+    p = argparse.ArgumentParser(description="The run lists of scripts/launch_all.sh: task manifests, CLIP weights, reports")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     m = sub.add_parser("manifest")
@@ -341,7 +339,6 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("report")
     r.add_argument("--out-dir", default="./experiments")
     r.add_argument("--results-dir", default="./results")
-    r.add_argument("--paper", action="store_true", default=True)
     r.set_defaults(func=cmd_report)
 
     args = p.parse_args(argv)

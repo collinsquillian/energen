@@ -20,7 +20,7 @@
 #                                           #   they combine)
 #   bash scripts/launch_all.sh --clip-only  # only the four CLIP jobs (never cleans)
 #   bash scripts/launch_all.sh 0            # arguments that are not options are seeds (default 0 1 2)
-#   --resume is still accepted and is the default (until 2026-12-05 the default was --clean).
+#   --resume is accepted and is the default.
 #   NO_CHECK=1 bash scripts/launch_all.sh   # skip the 1-GPU pre-flight smoke check (scripts/slurm_smoke_paper.sh)
 #   TIME=... EVAL_TIME=... MAX_PARALLEL=... # time limit of a training (2 days) and of an evaluation (8 h), held to
 #                                           #   the gpu partition's limit; the cap on parallel jobs (at most 150)
@@ -53,6 +53,8 @@ for arg in "$@"; do
     *) SEEDS+=("$arg") ;;
   esac
 done
+# --clip-only never cleans, wherever --clean stands on the command line
+for b in ${BLOCKS[@]+"${BLOCKS[@]}"}; do [ "$b" = clip ] && CLEAN=0; done
 [ ${#SEEDS[@]} -gt 0 ] || SEEDS=(0 1 2)
 
 if ! command -v uv >/dev/null; then
@@ -234,7 +236,7 @@ if [ ${#rep_wait[@]} -gt 0 ]; then
 fi
 report_id=$(sbatch --parsable ${r_dep[@]+"${r_dep[@]}"} scripts/slurm_paper_report.sh)
 report_id="${report_id%%;*}"
-echo "   Phase 3 (Paper Reports):  job $report_id  [writes results/ + writing/report/]"
+echo "   Phase 3 (Reports):        job $report_id  [writes results/ and results/<block>/]"
 echo
 echo "Live status & ETAs:  bash scripts/status.sh"
 echo "Resume unfinished:   bash scripts/launch_all.sh"

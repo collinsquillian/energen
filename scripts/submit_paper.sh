@@ -1,7 +1,7 @@
 #!/bin/bash
-# The runs of the paper at full length: every configuration of scripts/paper_runs.sh,
-# three seeds each, their test evaluations, and one report into results/ and
-# writing/report/{tables,figures}/. On the login node, from inside energen/, after
+# One list of runs at full length (default scripts/paper_runs.sh, MNIST): every configuration of
+# the list, three seeds each, their test evaluations, and one `energen report` with the list's
+# REPORT arguments (results/ or results/<list>/). On the login node, from inside energen/, after
 # `uv sync` and `uv run energen data --config configs/linear_supervised.yaml`:
 #   sbatch scripts/slurm_test.sh              # first: a short pass through all of it, one job
 #   bash scripts/submit_paper.sh              # seeds 0 1 2
@@ -14,7 +14,7 @@
 #                                             # scripts/rot3d_long_runs.sh); held to what the partition allows
 #   EVAL_TIME=08:00:00 bash scripts/submit_paper.sh           # time limit of an evaluation (scripts/stl10_runs.sh sets it)
 # Lists: scripts/{paper,fashion,kmnist,cifar,stl10,rot3d,rot3d_long,vol3d,sim3d}_runs.sh. scripts/launch_all.sh
-# no longer calls this script: it launches its own lists (scripts/paper_suite.py) as job arrays; see scripts/README.md.
+# does not call this script: it launches its own lists (scripts/paper_suite.py) as job arrays; see scripts/README.md.
 # Every run is kept in experiments/<group>/<name>/seed<k>/, its group set in its config: the dataset
 # (mnist, fashion, kmnist, cifar, stl10, rot3d) and the kind (models, baselines, reach, beyond; for
 # rot3d also long, vol3d, sim3d), so a group downloads on its own. A run still kept straight under experiments/ (from before groups) is moved
@@ -29,7 +29,7 @@
 # or when a seed folder lacks its records. The report is always submitted, after the evaluations
 # and the trainings (a list may have no evaluations: scripts/rot3d_runs.sh, scripts/rot3d_long_runs.sh).
 #   PLAN=1 bash scripts/submit_paper.sh       # only print what would be submitted and moved
-# All of it from scratch: 84 training jobs, 48 evaluation jobs that each wait for the trainings
+# All of paper_runs.sh from scratch: 84 training jobs, 48 evaluation jobs that each wait for the trainings
 # of their run, and 1 report job that waits for the evaluations. If a job fails, Slurm
 # cancels the jobs that wait for it.
 #
@@ -39,10 +39,9 @@
 #   sbatch scripts/slurm_eval.sh annealed_supervised [--starts 4 --pick sum]
 #   source scripts/paper_runs.sh && sbatch scripts/slurm_report.sh --runs "${RUNS[@]}" "${REPORT[@]}"
 #
-# The report reads only the records of the runs. To build it on another machine, copy them group
-# by group without the checkpoints and run the same `energen report` there:
-#   rsync -aR --exclude checkpoints <cluster>:<path>/energen/./experiments/mnist/models .
-#   rsync -aR --exclude checkpoints <cluster>:<path>/energen/./experiments/{mnist,fashion,kmnist,cifar} .
+# `energen report` reads only the records of the runs, so it also runs on another machine from a
+# copy without the checkpoints. The paper's tables and figures (analysis/rebuild.sh --full) also load
+# the checkpoints; how to copy the runs back for it: scripts/README.md.
 set -euo pipefail
 source "${RUNS_FILE:-scripts/paper_runs.sh}"
 if [ $# -gt 0 ]; then SEEDS=("$@"); else SEEDS=(0 1 2); fi

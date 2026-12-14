@@ -2,8 +2,8 @@
 # with only the dataset changed, and the same test evaluations. For submit_paper.sh:
 #   uv run energen data --config configs/linear_supervised_fashion.yaml   # once, on the login node
 #   RUNS_FILE=scripts/fashion_runs.sh bash scripts/submit_paper.sh
-# The report goes to results/fashion/ only: its file names are those of the MNIST report,
-# which writing/report/ holds.
+# The report goes to results/fashion/: its file names are those of the MNIST report, so it needs
+# a folder of its own.
 # The models and their baselines only: the reach and share curves are run on MNIST and KMNIST.
 RUNS=(linear_supervised_fashion linear_less_supervised_fashion annealed_supervised_fashion annealed_less_supervised_fashion
       cnn_linear_views_fashion cnn_annealed_views_fashion cnn_annealed_views_every_pose_fashion   # plain CNN baselines

@@ -64,5 +64,5 @@ EVALS=(
   "cnn_annealed_inputs_pose_reach2x_beyond50|"
 )
 
-# where `energen report` writes: results/ and a copy into the paper
-REPORT=(--paper writing/report)
+# where `energen report` writes its overview tables and figures
+REPORT=(--results results)

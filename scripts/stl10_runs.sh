@@ -6,6 +6,9 @@
 #   linear latent model, supervised and less supervised, and its plain CNN baseline: 3 x 3 runs
 # configs/<run>_<net><size>_stl10.yaml and configs/<run>_<size>_stl10.yaml: each its CIFAR-10 config with the
 # lines marked "STL-10" changed. Left out: the CNN baselines on the annealed network's inputs.
+# The paper reads only runs among the 18 of these that scripts/launch_all.sh launches (scripts/paper_suite.py):
+# the annealed runs with the residual network, and with the plain one annealed_supervised and cnn_annealed_views;
+# no linear run.
 # For submit_paper.sh, on the login node, inside energen/:
 #   uv sync
 #   uv run --no-sync python -I ebm/fetch.py --root ./data stl10     # once: 2.6 GB, of which 360 MB are unpacked
@@ -15,11 +18,11 @@
 # The report goes to results/stl10/ only. Read its tables along a run: the same photos and the same network
 # at three sizes. Not to be read against CIFAR-10, which has ten times the labelled images.
 #
-# Time and memory, measured on the Mac only (2026-12-03): the annealed model with the residual network at
-# 96 pixels takes 18 GB at its batch of 128 (an L4 has 24) and 2.9 s a step there, so a training may need
-# more than 8 hours and its evaluation from four starts more than the 4 of scripts/slurm_eval.sh. Both
-# limits are set here: a day for a training (scripts/slurm_job.sh alone asks for 2 days since 2026-12-05)
-# and 8 hours for an evaluation; a training that still runs out of time resumes from its checkpoint when
+# Time and memory: the annealed model with the residual network at 96 pixels takes 18 GB at its batch of
+# 128 (measured on a workstation; an L4 has 24) and took 1.35 s a step on the cluster, about 4.5 hours for
+# its 12,000 steps; its evaluation from four starts may need more than the 4 hours of scripts/slurm_eval.sh.
+# Both limits are set here: a day for a training (scripts/slurm_job.sh alone asks for 2 days) and 8 hours
+# for an evaluation; a training that still runs out of time resumes from its checkpoint when
 # this is launched again. Should that run not fit the GPU, halve its batch and hard
 # (annealed.batch: 64, annealed.hard: 16) in the two configs *_resnet96_stl10 of the annealed model and in
 # their two baselines, which read the same batch.

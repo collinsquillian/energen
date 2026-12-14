@@ -1,7 +1,7 @@
 # Objects under 3D rotation at ten times the length (240,000 steps, views of 128 pixels), to see where
 # the comparison converges: the latent model without and with the ranking of resting poses, each without
 # and with self-training, and the four feed-forward baselines, all equally long. Every run writes the test
-# on held-out objects every 10,000 steps into its metrics.jsonl (val_*).
+# on held-out objects every 10,000 steps into its metrics.jsonl (val_*). Not in the paper.
 # Sourced by submit_paper.sh and slurm_test.sh like scripts/rot3d_runs.sh; a run is configs/<name>.yaml.
 RUNS=(rot3d_latent_128_long rot3d_latent_rank_128_long                    # the model; with the ranking
       rot3d_latent_distill_128_long rot3d_latent_distill_rank_128_long    # the same two with self-training on pairs

@@ -1,5 +1,7 @@
 #!/bin/bash
-# Generate all figures and LaTeX tables for every completed block of the paper suite.
+# The report job of scripts/launch_all.sh: `scripts/paper_suite.py report`, the overview figures and tables
+# (`energen report`) of every block of the suite whose runs are evaluated, into results/ (MNIST) and
+# results/<block>/. The paper's own numbers, tables and figures come from analysis/rebuild.sh (scripts/README.md).
 #SBATCH --job-name=energen-report
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
