@@ -13,20 +13,15 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 "$DIR/sync-figures.sh"
 [ -f figures/examples/reads.json ] || demo/python.sh demo/examples.py
-# The un-turning strips (demo/unturning.py): the report's decoded paths and, under them, the digit
-# and the monitor themselves at the same poses.
-[ -f figures/unturning/strips.json ] || demo/python.sh demo/unturning.py
-# The sheared digit examples under the generalization plot of the last slide (demo/sheared.py).
-[ -f figures/sheared/shears.json ] || demo/python.sh demo/sheared.py
 # The heading loops of slide 10 (demo/heading_loops.py): a round table, a chair and a bed spun once,
-# from the latents collected in energen/experiments/heading_loops.
+# from the latents collected in experiments/heading_loops (scratch, not in the repository).
 [ -f figures/heading_loops/reads.json ] || demo/python.sh demo/heading_loops.py
 
 mapfile_ids() { grep -oE '^#(slide|strip|cover|build)\("[a-z0-9-]+"' deck/deck.typ | cut -d'"' -f2; }
 ids=()
 while IFS= read -r id; do ids+=("$id"); done < <(mapfile_ids)
 
-newest="$(ls -td deck/*.typ figures/*.png figures/examples/* figures/unturning/* figures/sheared/* figures/heading_loops/*.json figures/heading_loops/*/* demo/loops_gif.py build.sh | head -1)"
+newest="$(ls -td deck/*.typ figures/*.png figures/examples/* figures/heading_loops/*.json figures/heading_loops/*/* demo/loops_gif.py build.sh | head -1)"
 fresh=1
 for id in "${ids[@]}"; do
   [ -f "pages/$id.png" ] && [ ! "$newest" -nt "pages/$id.png" ] || fresh=0

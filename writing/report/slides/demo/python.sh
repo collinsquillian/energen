@@ -5,10 +5,10 @@
 # Also by hand:  demo/python.sh demo/live.py [digit] [rotation] [zoom]
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-energen="${ENERGEN_DIR:-$here/../../energen}"
+energen="${ENERGEN_DIR:-$(cd "$here/../../../.." && pwd)}"   # the repository root
 py="$energen/.venv/bin/python"
 if [ ! -x "$py" ]; then
-  echo "no interpreter at $py -- run 'uv sync' inside energen/ once" >&2
+  echo "no interpreter at $py -- run 'uv sync' at the repository root once" >&2
   exit 1
 fi
 export PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}"

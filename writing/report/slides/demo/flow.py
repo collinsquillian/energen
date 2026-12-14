@@ -5,9 +5,8 @@ in the deck's own terminal: it learns which slide is shown from presenterm's spe
 the geometry slide it draws the frames of demo/sphere.py (figures/sphere/) over the sphere of the page, with Kitty's
 graphics protocol, again and again. On another slide it takes its pictures away.
 
-The events: presenterm publishes them (config.yaml, speaker_notes.publish_address) to this, which passes each one on
-to where the notes window listens (listen_address), so ./notes.sh works as before. Without this running the notes
-window gets nothing: start the deck with ./present.sh.
+The events: presenterm publishes them (config.yaml, speaker_notes.publish_address) to this. Start the deck with
+./present.sh, which starts this beside it.
 
 The page is where presenterm shows a typeset page (`shown`), the sphere where build.sh found it on the page
 (pages/.sphere-at.json). A frame is the page cut to the sphere's cells with the frame drawn into it, so it covers the
@@ -39,7 +38,7 @@ FRAMES = DECK / "figures" / "sphere"
 LOG = DECK / "pages" / ".flow.log"
 LIVE = DECK / "pages" / ".live"                             # a live block has the terminal (demo/page.py)
 PORT = int(os.environ.get("DECK_FLOW_PORT", 59417))         # another for a test beside a running deck
-HERE, NOTES = ("127.0.0.1", PORT), ("127.0.0.1", PORT + 1)  # config.yaml: publish_address, listen_address
+HERE = ("127.0.0.1", PORT)                                  # config.yaml: publish_address
 W_PT, H_PT = 964.0, 600.0                                   # the page (deck/theme.typ)
 SETTLE, STEP, HOLD = 0.35, 0.10, 2.5                        # seconds: presenterm draws the page, a frame, the end held
 IDS = (9301, 9302)                                          # Kitty image ids, used in turn
@@ -226,7 +225,7 @@ class Sphere:
 
 def serve(presenterm: int) -> None:
     if not sys.stdout.isatty() or not (os.environ.get("KITTY_WINDOW_ID") or "kitty" in os.environ.get("TERM", "")):
-        note("not in Kitty: only passing the speaker-note events on")
+        note("not in Kitty: nothing to play")
         players = {}
     else:
         players = {the_slide(): Sphere()}
@@ -238,7 +237,6 @@ def serve(presenterm: int) -> None:
     sphere = None
     inbox = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     inbox.bind(HERE)
-    outbox = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     on, due = False, None
     while True:
         try:
@@ -251,7 +249,6 @@ def serve(presenterm: int) -> None:
                 player.fit()
         if select.select([inbox], [], [], min(wait, 1.0))[0]:
             data = inbox.recv(65536)
-            outbox.sendto(data, NOTES)                      # the notes window gets every event
             found = re.search(rb'"slide"\s*:\s*(\d+)', data)
             if found:
                 slide = int(found.group(1))

@@ -3,7 +3,7 @@ its vertical (36 views, 10 degrees apart), in the 3D latent model and in two CNN
 
     demo/python.sh demo/heading_loops.py        (called by build.sh when figures/heading_loops is missing)
 
-Reads the latents collected for the review page (energen/experiments/heading_loops: collect_heading.py on
+Reads the latents collected in experiments/heading_loops (scratch, not in the repository: collect_heading.py on
 rot3d_latent_distill_rank_128_long, rot3d_cnn_pairs_128_long and rot3d_cnn_every_pose_128_long, seed 0) and writes
 figures/heading_loops/:
 
@@ -25,7 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "figures" / "heading_loops"
-ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parents[1] / "energen")).resolve()
+ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parents[3])).resolve()
 DATA = ENERGEN / "experiments" / "heading_loops"
 os.chdir(ENERGEN)
 

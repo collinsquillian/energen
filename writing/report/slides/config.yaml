@@ -17,7 +17,7 @@ defaults:
 #
 # Python blocks run with energen's interpreter through demo/python.sh, not with the
 # `python` on PATH: they import the report's package (`ebm`) and load its trained
-# weights from ../energen/experiments/cluster. Commands run in the deck's folder, and
+# weights from experiments/cluster at the repository root. Commands run in the deck's folder, and
 # `$pwd` is the temporary folder presenterm writes the block to. The blocks are `+pty`:
 # presenterm shows the terminal they draw on, so their output moves on the slide.
 snippet:
@@ -31,11 +31,10 @@ snippet:
         commands:
           - ["bash", "demo/python.sh", "$pwd/snippet.py"]
 
-# Speaker notes: the deck always publishes them, so a second window started with
-# ./notes.sh follows the slides and shows the notes (see gettingstarted.md).
+# Slide events: the deck always publishes which slide is shown (presenterm sends them as
+# speaker-note events; the deck has no speaker notes).
 speaker_notes:
   always_publish: true
   # The events go to demo/flow.py first (present.sh starts it): it plays the sphere of the geometry
-  # slide while that slide is shown, and passes every event on to the notes window (./notes.sh).
+  # slide and the heading loops while those slides are shown.
   publish_address: "127.0.0.1:59417"
-  listen_address: "127.0.0.1:59418"

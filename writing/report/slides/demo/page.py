@@ -54,12 +54,12 @@ GREY, INK, WHITE = (108, 117, 125), (26, 26, 26), (255, 255, 255)
 BG, FG, DIM, FAINT = (24, 26, 31), (226, 229, 233), (128, 135, 146), (88, 94, 105)
 SPEED = float(os.environ.get("LIVE_SPEED", "1"))
 BEGAN = time.time()
-LOCK = DECK / "pages" / ".live"                         # there while a live block has the terminal (watch.sh waits for it)
+LOCK = DECK / "pages" / ".live"                         # there while a live block has the terminal (demo/flow.py waits for it)
 # Ctrl+E, the key that runs a block in the deck, runs it again while it has the terminal: the code is read anew
 # from slides.md, so an edit saved meanwhile is run. For the first half second it is taken for the press that
-# started the block. Ctrl+R (watch.sh sends it to the deck after a rebuild) is not a key of the audience's.
+# started the block. Ctrl+R (presenterm's reload) is not a key of the audience's.
 AGAIN, NOT_KEYS, SETTLE = b"\x05", b"\x05\x12", 0.5
-# The grid of the deck's window (kitty.conf, fullscreen on the built-in display), for the picture of the PDF.
+# The grid of the deck's window (present.sh: 22 pt, fullscreen on the built-in display), for the picture of the PDF.
 GRID, GRID_PIXELS = (106, 33), (2892, 1800)
 
 _FACES = {"term": [(str(Path.home() / "Library/Fonts/SF-Mono-Regular.otf"), 0), ("/System/Library/Fonts/Menlo.ttc", 0)],
@@ -145,7 +145,7 @@ _BLOCKS = {"█": 8, "▉": 7, "▊": 6, "▋": 5, "▌": 4, "▍": 3, "▎": 2,
 
 
 def draw(screen: Screen, size: tuple[int, int]) -> Image.Image:
-    """A screen as a picture of `size` pixels, as Kitty draws it: the face of kitty.conf on the cell grid,
+    """A screen as a picture of `size` pixels, as Kitty draws it: the face present.sh sets on the cell grid,
     block elements filling their cells. For the PDF, and to look at a frame without a terminal."""
     cw, ch = size[0] / screen.cols, size[1] / screen.rows
     image = Image.new("RGB", size, WHITE)

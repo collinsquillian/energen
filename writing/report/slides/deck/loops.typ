@@ -35,7 +35,7 @@
   #v(1fr)
   #key[The symmetry of an object #mark[dictates the number of windings] in an EBM's latent embedding.]
   #v(8pt)
-  // the last slide shown (the mental-rotation slide after it is hidden)
+  // the last slide
   #align(center, text(font: sans, weight: "bold", size: 15pt, fill: ink)[Thank you. Questions?])
   #v(0pt)
 ]

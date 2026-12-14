@@ -1,6 +1,6 @@
 """The roadmap figure of slide 3, with the energy landscapes of panels 2 and 3 as matplotlib 3D plots.
 
-The report's Figure 1 (energen/writing/report/figures/make_report_assets.py, `make_fig_roadmap`) draws
+The report's Figure 1 (analysis/build/fig_roadmap.py) draws
 its landscapes as shaded, lit sheets. For the slide they are plotted instead: the three levels of each
 panel stacked in one set of 3D axes (panes, grid, viridis on a continuous sheet), the descent plotted on
 them as markers, and the arrows back to W(u) / W_g leaving from those plotted points. Everything else
@@ -8,7 +8,7 @@ them as markers, and the arrows back to W(u) / W_g leaving from those plotted po
 the figure is written to figures/fig_roadmap_slide.png (sync-figures.sh runs this when it is older than
 this file or the report's script).
 
-    ../energen/.venv/bin/python roadmap_slide.py
+    demo/python.sh roadmap_slide.py
 """
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parent / "energen")).resolve()
-os.chdir(ENERGEN)                                   # the report's script makes its paths relative to energen/
-sys.path.insert(0, str(ENERGEN / "writing" / "report" / "figures"))
+ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parents[2])).resolve()
+os.chdir(ENERGEN)                                   # the report's code makes its paths relative to the repository root
+sys.path.insert(0, str(ENERGEN))
 
 import numpy as np  # noqa: E402
 from mpl_toolkits.mplot3d import proj3d  # noqa: E402
 
-import make_report_assets as report  # noqa: E402
+from analysis.build import fig_roadmap as report  # noqa: E402
 
 OUT = HERE / "figures"
 RED = report.WITHOUT
@@ -115,15 +115,14 @@ def plotted_cascade(ax, cx: float, cy: float, scale: float, mode: str = "anneale
 
 
 def main() -> None:
-    report.FIG_DIR = OUT / ".roadmap"
-    report.FIG_DIR.mkdir(parents=True, exist_ok=True)
+    scratch = OUT / ".roadmap"                      # the report's code writes <folder>/figures/fig_roadmap.{pdf,png}
     report._draw_3d_landscape_cascade = plotted_cascade
-    report.make_fig_roadmap()
-    (report.FIG_DIR / "fig_roadmap.png").unlink()
-    pdf = report.FIG_DIR / "fig_roadmap.pdf"
+    report.build(scratch)
+    (scratch / "figures" / "fig_roadmap.png").unlink()
     target = OUT / "fig_roadmap_slide.pdf"
-    pdf.replace(target)
-    report.FIG_DIR.rmdir()
+    (scratch / "figures" / "fig_roadmap.pdf").replace(target)
+    (scratch / "figures").rmdir()
+    scratch.rmdir()
     print(f"wrote {target}")
 
 

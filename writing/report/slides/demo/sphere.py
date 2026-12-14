@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "figures"
-ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parents[1] / "energen")).resolve()
+ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parents[3])).resolve()
 
 SIZE = 900                                  # pixels of a frame (square)
 UP = (31, 111, 208)                         # energy descent, the blue of the slide
@@ -76,7 +76,7 @@ def turn(path: np.ndarray, heading: float) -> np.ndarray:
 
 
 def paths() -> list[tuple[np.ndarray, tuple]]:
-    g = np.load(ENERGEN / "results/geometry/measurements.npz")
+    g = np.load(ENERGEN / "analysis/inputs/measurements/geometry.npz")
     every = g["sph_rank_pole_traj"].astype(np.float64)
     every /= np.linalg.norm(every, axis=-1, keepdims=True)
     every = np.stack([smooth(p) for p in every])

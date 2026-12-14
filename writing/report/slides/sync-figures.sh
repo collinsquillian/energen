@@ -3,17 +3,16 @@
 # export-pdf.sh). presenterm cannot show a PDF, so every figure of the deck is a
 # PNG in figures/, made here at 400 dpi from the report's own files:
 #
-#   whole figures   figures/NAME.png  <-  NAME.pdf in the report's figures/ or in interim/
-#   schematics      the two TikZ figures of the methods, cut from the built report above
-#                   their captions (they have no PDF of their own)
-#   crops           a region of one of the report's figures
+#   whole figures   figures/NAME.png  <-  NAME.pdf in the report's figures/
+#   architectures   the report's TikZ sources, compiled on their own with a few changes
+#   panels          the 3D panels, the roadmap, the sphere and the ring, drawn by scripts of this folder
 #
 # A PNG is redone when its source is newer, so the deck shows what the report shows.
 # Needs pdftoppm (brew install poppler); without it the PNGs already here are used.
-# The schematics also need energen's Python (PIL, to trim the border).
+# The architectures also need pdflatex and energen's Python (PIL, to trim the border).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-writing="${ENERGEN_DIR:-$here/../energen}/writing"
+writing="${ENERGEN_DIR:-$(cd "$here/../../.." && pwd)}/writing"
 out="$here/figures"
 mkdir -p "$out"
 
@@ -30,14 +29,8 @@ missing_tool() {
 
 # --- whole figures -------------------------------------------------------------------
 whole=(
-  "report/figures/fig_roadmap"            # the three models (title of the approach)
-  "interim/fig_landscape"                 # model I: descent on the original and the smoothed energy
-  "report/figures/fig1c_annealed"         # model II: the warp, the network, one landscape per level
-  "interim/fig_annealed"                  # model II: rotation, zoom, shift on MNIST
-  "report/figures/fig_boundary_stl10"     # why it extrapolates, STL-10 by resolution
-  "report/figures/fig_sim3d_and_tax"      # model III: tilted 3D objects, the invariance tax
-  "report/figures/fig_geometry"           # paths on the sphere, separability, heading loops
-  "report/figures/fig_mental_rotation"    # halting steps, mirror images, Shepard's law
+  "report/figures/fig_landscape"          # model I: descent on the original and the smoothed energy
+  "report/figures/fig_annealed"           # model II: rotation, zoom, shift on MNIST
 )
 for rel in "${whole[@]}"; do
   pdf="$writing/$rel.pdf"; png="$out/$(basename "$rel").png"
@@ -47,41 +40,7 @@ for rel in "${whole[@]}"; do
   echo "updated figures/$(basename "$png") from $rel.pdf"
 done
 
-# --- the two TikZ schematics, from the built report ------------------------------------
-# They have no PDF of their own, and the report's layout moves, so they are found by their
-# caption: the page that has the line "Fig. N |", everything on it above that line (both are
-# floats at the top of a page), with the white border trimmed. NAME FIGURE-NUMBER:
-schematics=(
-  "model_linear      3"   # the commutative square and the architecture of the linear model
-  "model_volumetric  4"   # the volumetric Sim(3) model
-)
-report="$writing/report/main.pdf"
-py="${ENERGEN_DIR:-$here/../energen}/.venv/bin/python"
-for row in "${schematics[@]}"; do
-  read -r name number <<<"$row"
-  png="$out/$name.png"
-  stale "$report" "$png" || continue
-  if [ "$have_pdftoppm" = 0 ] || [ ! -x "$py" ]; then missing_tool "$png" "report/main.pdf"; continue; fi
-  "$py" -I - "$report" "$number" "$png" <<'PYEOF' && echo "updated figures/$name.png from report/main.pdf (Fig. $number)" || echo "warning: Fig. $number not found in report/main.pdf, figures/$name.png is kept" >&2
-import re, subprocess, sys, tempfile
-from pathlib import Path
-from PIL import Image, ImageChops
-pdf, number, out = sys.argv[1], sys.argv[2], sys.argv[3]
-boxes = subprocess.run(["pdftotext", "-bbox-layout", pdf, "-"], capture_output=True, text=True, check=True).stdout
-for page, body in enumerate(boxes.split("<page ")[1:], 1):
-    for y0, line in re.findall(r'<line xMin="[\d.]+" yMin="([\d.]+)"[^>]*>(.*?)</line>', body, re.S):
-        if " ".join(re.findall(r"<word[^>]*>(.*?)</word>", line)).startswith(f"Fig. {number} |"):
-            with tempfile.TemporaryDirectory() as tmp:
-                scale = 400 / 72
-                subprocess.run(["pdftoppm", "-r", "400", "-f", str(page), "-l", str(page), "-x", "0", "-y", "0", "-W", str(int(612 * scale)),
-                                "-H", str(int((float(y0) - 4) * scale)), "-png", "-singlefile", pdf, f"{tmp}/crop"], check=True)
-                image = Image.open(f"{tmp}/crop.png").convert("RGB")
-                box = ImageChops.difference(image, Image.new("RGB", image.size, "white")).getbbox()
-                image.crop((box[0] - 12, box[1] - 12, box[2] + 12, box[3] + 12)).save(out)
-            sys.exit(0)
-sys.exit(1)
-PYEOF
-done
+py="${ENERGEN_DIR:-$(cd "$here/../../.." && pwd)}/.venv/bin/python"
 
 # --- the architectures of models I and II, for their slides -----------------------------
 # The report's TikZ sources, compiled on their own with a few changes (sed expressions), each at
@@ -143,21 +102,22 @@ variant model_annealed_arch "$writing/report/figures/fig1c_annealed.tikz" 'mathc
   -e '/{noise \$\\varepsilon\$};/d'
 
 # Model III (fig8_joint): the architecture alone, without the sphere of starts on its right and without
-# the read-out of the class under the energies.
+# the read-out of the class under the energies. Since 2026-12-12 the report's source is that sketch itself,
+# so the two expressions find nothing to remove.
 variant model_volumetric_arch "$writing/report/figures/fig8_joint.tikz" 'mathcal{L}_{\\text{slope}}' \
   -e '/% ---- multi-start canonicalization/,/{\$30^\\circ\$};/d' \
   -e '/hat y=\\arg\\min_c E_\\theta/d'
 
-# The 3D panels of models III and its results, drawn by demo/figures3d.py from the report's runs.
+# The 3D panels of model III, drawn by demo/figures3d.py from the report's runs.
 if [ -x "$py" ]; then
-  for name in model3_tilt model3_upright result3_beyond result3_cost; do
+  for name in model3_tilt model3_upright; do
     if stale "$here/demo/figures3d.py" "$out/$name.png"; then "$here/demo/python.sh" "$here/demo/figures3d.py"; break; fi
   done
 fi
 
 # The roadmap of slide 3: the report's Figure 1 with its energy landscapes plotted as matplotlib 3D axes
 # (roadmap_slide.py; the report keeps its own). Redone when that script or the report's changes.
-assets="$writing/report/figures/make_report_assets.py"
+assets="$writing/../analysis/build/fig_roadmap.py"
 png="$out/fig_roadmap_slide.png"
 if [ -x "$py" ] && [ "$have_pdftoppm" = 1 ] && { stale "$here/roadmap_slide.py" "$png" || stale "$assets" "$png"; }; then
   "$py" "$here/roadmap_slide.py" >/dev/null && pdftoppm -r 400 -png -singlefile "$out/fig_roadmap_slide.pdf" "${png%.png}" &&

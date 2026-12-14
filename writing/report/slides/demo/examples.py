@@ -14,7 +14,7 @@ down, seen from below. They stay inside what the report tests (2D: zoom 0.55 to 
 the feed-forward network does not; the descent does not read every such pose right (the rates are the report's).
 
 reads.json keeps what both networks read on every view, at the size they are given (32, 96 and 128 pixels); the
-pictures are the same views drawn finer. The slide shows the pictures; the reads are for the speaker.
+pictures are the same views drawn finer. The slide shows the pictures and takes its layout from reads.json.
 """
 from __future__ import annotations
 

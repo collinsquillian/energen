@@ -11,7 +11,6 @@
 // The slide number stands in the bottom margin; the two live slides get theirs from
 // presenterm's footer (slides.md), on the window's last row.
 
-#let navy = rgb("#1d3557")
 #let blue = rgb("#1f6fd0")
 #let red = rgb("#c8443c")
 #let grey = rgb("#6c757d")
@@ -80,11 +79,7 @@
 }
 
 // Text is black or grey throughout; colour is kept for the marks of figures (bars, crosses).
-#let ours(body) = text(weight: "bold", body)
-#let bad(body) = text(fill: grey, weight: "bold", body)
-#let dim(body) = text(fill: grey, body)
 #let head(body) = text(font: sans, weight: "bold", size: 12.5pt, fill: ink, body)
-#let small(body) = text(size: 14pt, body)
 
 // The message of a slide, set apart in a grey box. The accent is the one colour of the deck's own
 // (the figures keep theirs), used the way a marker is: #mark draws it behind the few words of a
@@ -103,27 +98,8 @@
   text(font: sans, weight: "bold", size: size, fill: ink, body)
 }
 
-// Columns of equal width; a column with a small heading.
-#let cols(..items, gutter: 26pt, widths: none) = grid(
-  columns: if widths == none { (1fr,) * items.pos().len() } else { widths }, gutter: gutter, ..items.pos())
 // A slide title that opens with the number and name of one of the three models, as the roadmap slide sets them.
 #let phase(number, body) = step(number, size: 25pt, body)
-
-#let point(title, body, size: 15.5pt) = {
-  text(font: sans, weight: "bold", size: 12.5pt * (size / 15.5pt), fill: ink, title)
-  v(-5pt)
-  set text(size: size)
-  body
-}
-
-#let fig(path, width: 100%, height: auto) = align(center, image(path, width: width, height: height))
-
-// A number worth remembering, and what it is.
-#let stat(value, label, colour: ink, size: 31pt) = align(center, {
-  text(font: sans, weight: "bold", size: size, fill: colour, value)
-  v(-0.42 * size)
-  text(size: 13.5pt, fill: grey, label)
-})
 
 // A part of a picture: from x0 to x1 of its width and y0 to y1 of its height (shares, 0 to 1),
 // drawn `width` wide. For the panels of the report's figures; if a figure's layout changes,
@@ -145,11 +121,3 @@
   text(font: sans, size: 10.5pt, weight: if strong { "bold" } else { "regular" }, fill: ink,
     if calc.fract(value) == 0 { str(calc.trunc(value)) + ".0" } else { str(value) }),
 )
-
-// A box of a diagram and the arrow between two of them.
-#let node(body, colour: grey, fill: white, width: auto) = box(width: width, inset: (x: 10pt, y: 10pt), radius: 5pt,
-  stroke: 1.3pt + colour, fill: fill, align(center, text(font: sans, size: 14.5pt, body)))
-#let to = box(inset: (x: 3pt), text(size: 22pt, fill: grey, sym.arrow.r))
-
-// The colour of a curve in a figure, for a legend: a short line of that colour.
-#let swatch(colour) = box(width: 12pt, height: 2.6pt, fill: colour, baseline: -2.5pt) + h(3pt)

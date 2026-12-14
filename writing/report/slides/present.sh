@@ -34,13 +34,9 @@ TITLE="${TITLE//\\/}"                                  # unescape markdown (\* -
 # The typeset slides (pages/*.png) are redone when deck/*.typ or a figure changed.
 "$DIR/build.sh"
 
-# While the deck runs, a save of deck/*.typ is typeset and shown (watch.sh): presenterm itself
-# only reloads for slides.md. Showing the new pages takes a Ctrl+R in the deck, which watch.sh
-# sends through Kitty's remote control where there is a socket for it.
-# Beside the deck, in its terminal: demo/flow.py plays the sphere of the geometry slide while it is
-# shown, and passes the slide events on to the notes window (config.yaml, speaker_notes).
+# Beside the deck, in its terminal: demo/flow.py plays the sphere of the geometry slide and the heading
+# loops while they are shown; it learns the slide from presenterm's events (config.yaml, speaker_notes).
 run() {
-  "$DIR/watch.sh" "${KITTY_LISTEN_ON:-}" $$ >/dev/null 2>&1 &
   "$DIR/demo/python.sh" "$DIR/demo/flow.py" serve $$ 2>>"$DIR/pages/.flow.log" &
   exec presenterm -c "$DIR/config.yaml" "$FILE"
 }
@@ -52,19 +48,16 @@ if [ "${TERM:-}" = "xterm-kitty" ] \
   run
 fi
 
-# Otherwise relaunch inside Kitty (fixed --title, deck-local kitty.conf).
+# Otherwise relaunch inside Kitty (fixed --title, no user config, the grid set below).
 if command -v kitty >/dev/null 2>&1; then
   echo "Opening \"$TITLE\" in a new Kitty window…"
-  # Fullscreen on purpose: kitty.conf's font_size is calibrated against the
-  # fullscreen cell grid (106x33 on the built-in display), which is what makes
-  # the slides fill the height. In the smaller windowed grid the same font
-  # overflows the taller slides. ⌃⌘F leaves fullscreen if you need the desktop.
-  SOCKET="unix:/tmp/deck-$$.sock"      # only for watch.sh, to press Ctrl+R after a rebuild
-  "$DIR/watch.sh" "$SOCKET" $$ >/dev/null 2>&1 &
+  # Fullscreen on purpose: the font size is calibrated against the fullscreen
+  # cell grid (106x33 on the built-in display), which is what makes
+  # the slides fill the height (deck/theme.typ and demo/page.py assume that grid).
+  # In the smaller windowed grid the same font overflows the taller slides.
   exec kitty \
     --title "$TITLE" \
-    --config "$DIR/kitty.conf" \
-    --listen-on "$SOCKET" -o allow_remote_control=socket-only \
+    --config NONE -o "font_family=SF Mono" -o font_size=22 -o "modify_font=cell_height 105%" -o window_padding_width=12 \
     --directory "$DIR" \
     --start-as fullscreen \
     bash -c '"$1/demo/python.sh" "$1/demo/flow.py" serve $$ 2>>"$1/pages/.flow.log" & exec presenterm -c "$1/config.yaml" "$2"' \

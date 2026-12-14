@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-ENERGEN = Path(os.environ.get("ENERGEN_DIR", Path(__file__).resolve().parents[2] / "energen"))
+ENERGEN = Path(os.environ.get("ENERGEN_DIR", Path(__file__).resolve().parents[4]))
 RUNS = ENERGEN / "experiments" / "cluster"
 
 import page  # noqa: E402

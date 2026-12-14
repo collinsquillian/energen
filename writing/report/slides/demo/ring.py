@@ -1,8 +1,8 @@
 """The ring diagram of the geometry slide: where the descents end, unrolled around the upright pole, with the chair of
 the report drawn sharp in the poses where they rest.
 
-The diagram is the report's (make_report_assets.py, Figure 7b: the same disc, bands and ends, from
-results/geometry/measurements.npz), at the slide's size, without its title, its paths and the labels of its pictures. Its chair pictures were the 128-pixel
+The diagram is the report's (analysis/build/fig_geometry.py, panel b: the same disc, bands and ends, from
+analysis/inputs/measurements/geometry.npz), at the slide's size, without its title, its paths and the labels of its pictures. Its chair pictures were the 128-pixel
 views of the cloud of points the models see; here the same chair (ModelNet10 chair_0601, object 1371, found by
 matching those pictures) is drawn from its mesh at a few hundred pixels, in the same six turns: heading 20 degrees,
 then tilted by 90 degrees towards the viewer, away from it, to either side, and by 180 degrees.
@@ -26,7 +26,7 @@ from PIL import Image  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "figures"
-ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parents[1] / "energen")).resolve()
+ENERGEN = Path(os.environ.get("ENERGEN_DIR", HERE.parents[3])).resolve()
 CHAIR = 1371                                         # among the objects of cloud.json: chair_0601
 HEADING = 20.0
 POSES = {                                            # tilt and the way the top leans (views.lean), degrees
@@ -118,7 +118,7 @@ def render(v: np.ndarray, f: np.ndarray, R: np.ndarray, size: int = PIXELS, fine
 
 
 def panel(chairs: dict[str, Image.Image]) -> None:
-    gm = np.load(ENERGEN / "results/geometry/measurements.npz")
+    gm = np.load(ENERGEN / "analysis/inputs/measurements/geometry.npz")
     plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": ["Helvetica", "Arial"]})
     fig = plt.figure(figsize=(SIZE_PT[0] / 72, SIZE_PT[1] / 72))
     ax = fig.add_axes((0, 0, 1, 1))
