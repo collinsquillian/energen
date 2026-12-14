@@ -110,18 +110,9 @@ results/      output of `energen report` (not tracked)
 data/         downloaded datasets (not tracked)
 ```
 
-The folders have READMEs of their own:
-[`ebm/`](ebm/README.md) (run folders, evaluation options),
-[`ebm/data/`](ebm/data/README.md) (how views are drawn),
-[`ebm/rot3d/`](ebm/rot3d/README.md) (the 3D models, CLIP and the vision-language model),
-[`configs/`](configs/README.md), [`scripts/`](scripts/README.md), [`analysis/`](analysis/README.md),
+The folders have READMEs of their own:  
+[`ebm/`](ebm/README.md) (run folders, evaluation options),  
+[`ebm/data/`](ebm/data/README.md) (how views are drawn),  
+[`ebm/rot3d/`](ebm/rot3d/README.md) (the 3D models, CLIP and the vision-language model),  
+[`configs/`](configs/README.md), [`scripts/`](scripts/README.md), [`analysis/`](analysis/README.md),  
 [`writing/`](writing/README.md).
-
-## Adding an experiment
-
-1. Add the fields to `ebm/config.py` and the code to `ebm/`; no hyperparameter is set in code.
-2. Add `configs/<name>.yaml` and train it: `uv run energen train --config configs/<name>.yaml`.
-3. `uv run energen eval --run <name>`, then `uv run energen report --runs <name> ...` for an overview in `results/`.
-4. For the paper: name the run in `analysis/collect.py`, copy its records with `bash analysis/rebuild.sh collect`,
-
-   add it to the figure or table in `analysis/build/`, and rebuild (`analysis/README.md`).
